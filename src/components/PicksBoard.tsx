@@ -252,31 +252,36 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
       {error && <p className="rounded-xl bg-red-500/20 p-3 text-sm text-red-200">{error}</p>}
 
       {ready && pickedCount > 0 && !signedIn && (
-        <section className="space-y-3 rounded-3xl bg-[var(--accent-2)] p-5 text-black">
-          <h2 className="text-xl font-black">Lock it in. Get your receipt.</h2>
-          <p className="text-sm">
-            Your picks are only saved on this phone right now. Sign in to keep them, get a
-            timestamped receipt to show off, and join the leaderboard.
-          </p>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={adult}
-              onChange={(e) => setAdult(e.target.checked)}
-              className="h-4 w-4"
-            />
-            I&apos;m 18 or older and agree to the{" "}
-            <Link href="/terms" className="underline">
-              terms
-            </Link>
-          </label>
-          <button
-            onClick={lockIn}
-            className="w-full rounded-full bg-black px-5 py-3 font-bold text-white"
-          >
-            Continue with Google
-          </button>
-        </section>
+        <>
+          <div className="h-56" aria-hidden />
+          <section className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-xl space-y-3 rounded-t-3xl bg-[var(--accent-2)] p-5 text-black shadow-2xl">
+            <h2 className="text-lg font-black">Lock it in. Get your receipt.</h2>
+            <p className="text-xs">
+              Right now your picks only live on this phone. Sign in to keep them, get a
+              timestamped receipt and join the leaderboard.
+            </p>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={adult}
+                onChange={(e) => setAdult(e.target.checked)}
+                className="h-5 w-5"
+              />
+              <span>
+                I&apos;m 18 or older and agree to the{" "}
+                <Link href="/terms" className="underline">
+                  terms
+                </Link>
+              </span>
+            </label>
+            <button
+              onClick={lockIn}
+              className="w-full rounded-full bg-black px-5 py-3 font-bold text-white"
+            >
+              Continue with Google
+            </button>
+          </section>
+        </>
       )}
 
       {ready && signedIn && pickedCount > 0 && origin && (
