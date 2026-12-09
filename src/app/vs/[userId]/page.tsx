@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import PicksBoard from "@/components/PicksBoard";
 import { getEvents, getLiveSeason } from "@/lib/game";
+import { ensureProfile } from "@/lib/profile";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,10 @@ export default async function ChallengePage({ params }: Params) {
   if (!challenger) notFound();
 
   const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  await ensureProfile(supabase, user);
   const season = await getLiveSeason(supabase);
   if (!season) {
     return <p className="text-white/70">No season is live right now. Check back soon.</p>;

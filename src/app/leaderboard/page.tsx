@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getLiveSeason } from "@/lib/game";
+import { ensureProfile } from "@/lib/profile";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ export default async function LeaderboardPage() {
   ]);
   const rows = (data ?? []) as Row[];
   const me = auth.user?.id;
+  await ensureProfile(supabase, auth.user);
 
   return (
     <div className="space-y-4">
