@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { User } from "@supabase/supabase-js";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { formatIST, initials, isLocked, type GameEvent } from "@/lib/types";
+import { MIN_SAMPLE, formatIST, initials, isLocked, type GameEvent } from "@/lib/types";
 import ShareButtons from "@/components/ShareButtons";
 
 type Props = {
@@ -27,6 +27,7 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [adult, setAdult] = useState(false);
   const [origin, setOrigin] = useState("");
+  const [changed, setChanged] = useState<string | null>(null);
 
   const eventIds = useMemo(() => events.map((e) => e.id), [events]);
 
@@ -98,7 +99,12 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
         .select("id,option_id")
         .single();
       if (pickError || !data) throw pickError ?? new Error("Pick not saved");
+      const previous = mine[event.id]?.option_id;
       setMine((m) => ({ ...m, [event.id]: { id: data.id, option_id: data.option_id } }));
+      if (previous && previous !== optionId) {
+        setChanged(event.id);
+        setTimeout(() => setChanged((c) => (c === event.id ? null : c)), 2000);
+      }
       await Promise.all([loadCrowd(), loadChallenger()]);
     } catch (e) {
       console.error(e);
@@ -160,7 +166,13 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
         const myPick = mine[event.id];
         const counts = crowd[event.id] ?? {};
         const total = Object.values(counts).reduce((a, b) => a + b, 0);
-        const showSplit = (!!myPick || locked) && total > 0;
+        // A signed-in player's own pick is in the counts. Show the split of everyone else.
+        const mineCounted = signedIn && !!myPick;
+        const othersTotal = Math.max(0, total - (mineCounted ? 1 : 0));
+        const othersFor = (optId: string) =>
+          Math.max(0, (counts[optId] ?? 0) - (mineCounted && myPick?.option_id === optId ? 1 : 0));
+        const enough = othersTotal >= MIN_SAMPLE;
+        const showSplit = (!!myPick || locked) && enough;
 
         return (
           <section key={event.id} className="rounded-3xl bg-white/5 p-4 ring-1 ring-white/10">
@@ -181,7 +193,7 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
               {event.options.map((opt) => {
                 const selected = myPick?.option_id === opt.id;
                 const winner = event.winners.includes(opt.id);
-                const pct = total ? Math.round(((counts[opt.id] ?? 0) / total) * 100) : 0;
+                const pct = othersTotal ? Math.round((othersFor(opt.id) / othersTotal) * 100) : 0;
                 return (
                   <button
                     key={opt.id}
@@ -196,7 +208,7 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
                     {showSplit && (
                       <span
                         aria-hidden
-                        className={`absolute inset-y-0 left-0 ${selected ? "bg-black/15" : "bg-white/10"}`}
+                        className={`absolute inset-y-0 left-0 transition-all duration-500 ${selected ? "bg-black/15" : "bg-white/10"}`}
                         style={{ width: `${pct}%` }}
                       />
                     )}
@@ -217,13 +229,37 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
               })}
             </div>
 
-            {myPick && total > 0 && (
+            {changed === event.id && (
+              <p className="mt-3 text-sm font-semibold text-[var(--accent-2)]">Pick changed</p>
+            )}
+
+            {myPick && !signedIn && (
               <p className="mt-3 text-sm text-white/80">
-                You&apos;re with{" "}
-                <strong>
-                  {Math.round(((counts[myPick.option_id] ?? 0) / total) * 100)}% of fans
-                </strong>{" "}
-                on this one.
+                Saved on this phone. Your pick counts in the crowd once you sign in.
+              </p>
+            )}
+
+            {myPick && signedIn && (
+              <p className="mt-3 text-sm text-white/80">
+                {enough ? (
+                  <>
+                    <strong>
+                      {Math.round((othersFor(myPick.option_id) / othersTotal) * 100)}% of other fans
+                    </strong>{" "}
+                    made the same call.
+                  </>
+                ) : (
+                  <>
+                    You&apos;re one of the first <strong>{total}</strong>{" "}
+                    {total === 1 ? "fan" : "fans"} to call this.
+                  </>
+                )}
+              </p>
+            )}
+
+            {!myPick && locked && total > 0 && !enough && (
+              <p className="mt-3 text-sm text-white/60">
+                {total} signed-in {total === 1 ? "fan" : "fans"} picked this one.
               </p>
             )}
 

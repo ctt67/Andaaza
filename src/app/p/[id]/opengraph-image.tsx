@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { BRAND } from "@/lib/brand";
-import { getReceipt, sharePct, type Receipt } from "@/lib/receipt";
+import { crowdLine, getReceipt, type Receipt } from "@/lib/receipt";
 import { formatIST } from "@/lib/types";
 
 export const size = { width: 1200, height: 630 };
@@ -28,20 +28,17 @@ function headlineSize(label: string): number {
   return 56;
 }
 
-function verdict(r: Receipt | null, pct: number | null): string {
+function verdict(r: Receipt | null): string {
   if (!r) return "Called before it happened";
   if (r.event_status === "settled") return r.is_correct ? `CALLED IT  +${r.points ?? 0}` : "MISSED THIS ONE";
   if (r.event_status === "void") return "This one was cancelled";
-  if (pct !== null && pct <= 40) return `Only ${pct}% of fans picked this`;
-  if (pct !== null) return `${pct}% of fans picked this`;
-  return "Called before it happened";
+  return crowdLine(r);
 }
 
 // The image that shows when a receipt link is shared on WhatsApp, X or Instagram.
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const [r, regular, bold, black] = await Promise.all([getReceipt(id), font(400), font(700), font(900)]);
-  const pct = r ? sharePct(r) : null;
   const label = r ? r.option_label : "Not found";
   const settledRight = r?.event_status === "settled" && r.is_correct;
 
@@ -114,7 +111,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
               fontWeight: 900,
             }}
           >
-            {verdict(r, pct)}
+            {verdict(r)}
           </span>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
             <span style={{ fontSize: 52, fontWeight: 900, lineHeight: 1 }}>

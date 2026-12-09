@@ -140,6 +140,14 @@ async function _reopenEvent(form: FormData) {
   refresh();
 }
 
+async function _resetEvent(form: FormData) {
+  const supabase = await db();
+  if (str(form, "confirm") !== "RESET") throw new Error("Type RESET to confirm wiping all picks");
+  const { error } = await supabase.rpc("reset_event", { p_event: str(form, "event_id") });
+  check(error);
+  refresh();
+}
+
 async function _deleteEvent(form: FormData) {
   const supabase = await db();
   if (str(form, "confirm") !== "DELETE") throw new Error('Type DELETE to confirm');
@@ -194,4 +202,8 @@ export async function reopenEvent(form: FormData) {
 
 export async function deleteEvent(form: FormData) {
   await run(_deleteEvent, form);
+}
+
+export async function resetEvent(form: FormData) {
+  await run(_resetEvent, form);
 }

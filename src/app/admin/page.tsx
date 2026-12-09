@@ -8,6 +8,7 @@ import {
   createSeason,
   deleteEvent,
   reopenEvent,
+  resetEvent,
   setSeasonStatus,
   settleEvent,
   updateLock,
@@ -174,7 +175,7 @@ export default async function AdminPage({
                       <p className="font-bold">{e.title}</p>
                       <p className="text-xs text-white/60">
                         {e.kind} · {e.status} · {isLocked(e) ? "locked" : "open"} · locks{" "}
-                        {formatIST(e.lock_at)} · {total} picks
+                        {formatIST(e.lock_at)} · {total} signed-in picks
                       </p>
                     </div>
                   </div>
@@ -216,6 +217,11 @@ export default async function AdminPage({
                     <form action={reopenEvent}>
                       <input type="hidden" name="event_id" value={e.id} />
                       <button className={`${btn} bg-white/15`}>Undo result</button>
+                    </form>
+                    <form action={resetEvent} className="flex gap-2">
+                      <input type="hidden" name="event_id" value={e.id} />
+                      <input name="confirm" placeholder="Type RESET" className={`${input} w-32`} />
+                      <button className={`${btn} bg-orange-500/70`}>Wipe all picks</button>
                     </form>
                     <form action={deleteEvent} className="flex gap-2">
                       <input type="hidden" name="event_id" value={e.id} />

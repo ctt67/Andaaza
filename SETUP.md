@@ -5,7 +5,7 @@ About 20 to 30 minutes. A laptop is easier than a phone for steps 1 to 3.
 ## 1. Supabase
 
 1. Create a new project (not the Careviews one). Pick the Mumbai region if offered.
-2. Open **SQL Editor > New query**, paste all of `supabase/migrations/0001_init.sql`, and click **Run**. Then do the same with `0002_grants.sql`. Both should finish with "Success".
+2. Open **SQL Editor > New query**, paste all of `supabase/migrations/0001_init.sql`, and click **Run**. Then do the same with `0002_grants.sql` and `0003_fair_counting.sql`, in that order. Each should finish with "Success".
 3. Go to **Authentication > Sign In / Providers** (the name varies slightly):
    - Turn on **Allow anonymous sign-ins**. This lets people pick before signing in.
    - Turn on **Allow manual linking**. This lets an anonymous player attach Google and keep their picks.
@@ -44,7 +44,7 @@ You may be able to reuse the Google Cloud project from Careviews.
 
 ## 5. After each result
 
-In `/admin`, tick the winning option(s) and press **Settle**. Points go to everyone who picked correctly, and fewer fans on a pick means more points. Use **Void** for walkouts or cancelled evictions, and **Undo result** if you settled the wrong one.
+In `/admin`, tick the winning option(s) and press **Settle**. Every correct pick scores 50, plus up to 50 more the fewer signed-in fans made that call. Crowd percentages count signed-in players only. Use **Void** for walkouts or cancelled evictions, **Undo result** if you settled the wrong one, and **Wipe all picks** (type RESET) to clear test picks before launch.
 
 ## Renaming the brand
 

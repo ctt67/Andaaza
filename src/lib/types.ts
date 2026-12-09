@@ -1,3 +1,6 @@
+// Below this many signed-in picks, show "one of the first N" instead of percentages.
+export const MIN_SAMPLE = 20;
+
 export type GameOption = { id: string; label: string; sort: number };
 
 export type GameEvent = {

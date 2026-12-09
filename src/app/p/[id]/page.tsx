@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import ShareButtons from "@/components/ShareButtons";
 import { BRAND } from "@/lib/brand";
 import { siteUrl } from "@/lib/env";
-import { getReceipt, sharePct } from "@/lib/receipt";
+import { crowdLine, getReceipt } from "@/lib/receipt";
 import { formatIST } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +24,6 @@ export default async function ReceiptPage({ params }: Params) {
   const r = await getReceipt(id);
   if (!r) notFound();
 
-  const pct = sharePct(r);
   const url = `${siteUrl()}/p/${r.pick_id}`;
 
   return (
@@ -38,7 +37,7 @@ export default async function ReceiptPage({ params }: Params) {
         </p>
         <div className="space-y-1 border-t border-black/20 pt-3 text-sm">
           <p>Picked {formatIST(r.picked_at)} IST</p>
-          {pct !== null && <p>{pct}% of fans made the same call</p>}
+          <p>{crowdLine(r)}</p>
           {r.event_status === "settled" && (
             <p className="text-lg font-black">
               {r.is_correct ? `Called it. +${r.points ?? 0} points` : "Missed this one"}

@@ -29,7 +29,7 @@ export default async function LeaderboardPage() {
         </p>
         <h1 className="text-3xl font-black">Leaderboard</h1>
         <p className="text-sm text-white/70">
-          Points come from correct calls. Fewer fans on your pick means more points.
+          50 points for every correct call, plus up to 50 more when few fans saw it coming.
         </p>
       </header>
 
