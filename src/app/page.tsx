@@ -15,9 +15,13 @@ export default async function Home() {
 
   if (!season) {
     return (
-      <div className="rounded-3xl bg-white/5 p-8 text-center">
-        <h1 className="text-2xl font-black">Next game coming soon</h1>
-        <p className="mt-2 text-white/70">No season is live right now.</p>
+      <div className="space-y-4 pt-6">
+        <h1 className="font-display text-[2.9rem] font-extrabold leading-[0.92] tracking-[-0.035em]">
+          Agla game jaldi.
+        </h1>
+        <p className="max-w-[34ch] leading-snug text-muted">
+          No season is live right now. Picks open as soon as the next one starts.
+        </p>
       </div>
     );
   }

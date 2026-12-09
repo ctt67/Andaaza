@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ShareButtons from "@/components/ShareButtons";
-import { BRAND } from "@/lib/brand";
 import { siteUrl } from "@/lib/env";
 import { crowdLine, getReceipt } from "@/lib/receipt";
 import { formatIST } from "@/lib/types";
@@ -14,49 +13,70 @@ type Params = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id } = await params;
   const r = await getReceipt(id);
-  if (!r) return { title: "Receipt not found" };
-  const title = `${r.display_name} called it: ${r.option_label}`;
-  return { title, description: `${r.event_title} (${r.season_name})`, openGraph: { title } };
+  if (!r) return { title: "Saboot not found" };
+  const title = `${r.display_name} ne pehle hi bol diya tha: ${r.option_label}`;
+  return { title, description: `${r.event_title}, ${r.season_name}`, openGraph: { title } };
 }
 
-export default async function ReceiptPage({ params }: Params) {
+export default async function SabootPage({ params }: Params) {
   const { id } = await params;
   const r = await getReceipt(id);
   if (!r) notFound();
 
   const url = `${siteUrl()}/p/${r.pick_id}`;
+  const settled = r.event_status === "settled";
+  const stampText = settled ? (r.is_correct ? "Sahi nikla" : "Galat") : "Pakka";
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-4 rounded-3xl bg-[var(--accent-2)] p-6 text-black">
-        <p className="text-xs font-bold uppercase tracking-widest">Receipt</p>
-        <p className="text-sm font-semibold">{r.display_name} called it</p>
-        <p className="text-4xl font-black leading-none">{r.option_label}</p>
-        <p className="text-sm">
-          {r.event_title} <span className="opacity-60">· {r.season_name}</span>
+    <div className="space-y-8">
+      <article className="relative overflow-hidden rounded-[28px] bg-ink px-6 pb-7 pt-6 text-violet">
+        <div className="flex items-baseline justify-between">
+          <p className="font-display text-xl font-extrabold tracking-[-0.02em]">Saboot</p>
+          <p className="text-sm font-semibold opacity-70">{formatIST(r.picked_at)} IST</p>
+        </div>
+
+        <p className="mt-8 font-semibold">{r.display_name} ne pehle hi bol diya tha</p>
+        <p className="mt-1 font-display text-[3.1rem] font-extrabold leading-[0.95] tracking-[-0.04em]">
+          {r.option_label}
         </p>
-        <div className="space-y-1 border-t border-black/20 pt-3 text-sm">
-          <p>Picked {formatIST(r.picked_at)} IST</p>
-          <p>{crowdLine(r)}</p>
-          {r.event_status === "settled" && (
-            <p className="text-lg font-black">
+        <p className="mt-3 text-[0.95rem] leading-snug opacity-75">
+          {r.event_title}
+          <br />
+          {r.season_name}
+        </p>
+
+        <div className="relative mt-8 flex items-center justify-between gap-4 border-t-2 border-dashed border-violet/25 pt-5">
+          <span aria-hidden className="absolute -left-10 top-0 h-8 w-8 -translate-y-1/2 rounded-full bg-violet" />
+          <span aria-hidden className="absolute -right-10 top-0 h-8 w-8 -translate-y-1/2 rounded-full bg-violet" />
+          {settled ? (
+            <p className="font-display text-2xl font-extrabold leading-tight tracking-[-0.02em]">
               {r.is_correct ? `Called it. +${r.points ?? 0} points` : "Missed this one"}
             </p>
+          ) : r.event_status === "void" ? (
+            <p className="font-display text-xl font-bold leading-snug">This question was cancelled</p>
+          ) : (
+            <p className="font-display text-xl font-bold leading-snug">{crowdLine(r)}</p>
           )}
-          {r.event_status === "void" && <p className="font-bold">This one was cancelled</p>}
+          <span
+            className={`stamp shrink-0 rounded-lg border-[3px] px-3 py-1 font-display text-2xl font-extrabold ${
+              settled && !r.is_correct ? "border-violet/60 text-violet/60" : "border-rani text-rani"
+            }`}
+          >
+            {stampText}
+          </span>
         </div>
-      </div>
+      </article>
 
-      <div className="space-y-2">
-        <p className="text-sm text-white/70">Show everyone you called it first.</p>
-        <ShareButtons url={url} text={`Pehle bola tha: ${r.option_label}. ${r.event_title}`} />
+      <div className="space-y-3">
+        <p className="text-sm text-muted">Show everyone you called it first.</p>
+        <ShareButtons url={url} text={`Maine pehle hi bol diya tha: ${r.option_label}. Saboot dekh lo.`} />
       </div>
 
       <Link
         href="/"
-        className="block rounded-full bg-[var(--accent)] px-5 py-3 text-center font-bold text-black"
+        className="block rounded-full bg-rani px-5 py-4 text-center font-display text-lg font-bold text-white"
       >
-        Make your own pick on {BRAND.name}
+        Lagao apna andaaza
       </Link>
     </div>
   );

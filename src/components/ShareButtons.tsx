@@ -16,7 +16,7 @@ export default function ShareButtons({ url, text }: { url: string; text: string 
     try {
       await navigator.share({ text, url });
     } catch {
-      // User closed the share sheet.
+      // Share sheet closed.
     }
   }
 
@@ -26,9 +26,11 @@ export default function ShareButtons({ url, text }: { url: string; text: string 
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      // Clipboard blocked; nothing to do.
+      // Clipboard blocked.
     }
   }
+
+  const base = "rounded-full px-5 py-2.5 text-sm font-bold";
 
   return (
     <div className="flex flex-wrap gap-2">
@@ -36,23 +38,17 @@ export default function ShareButtons({ url, text }: { url: string; text: string 
         href={whatsapp}
         target="_blank"
         rel="noopener noreferrer"
-        className="rounded-full bg-[#25D366] px-4 py-2 text-sm font-semibold text-black"
+        className={`${base} bg-[#25D366] text-[#0a2e17]`}
       >
         WhatsApp
       </a>
       {canShare && (
-        <button
-          onClick={nativeShare}
-          className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-black"
-        >
+        <button onClick={nativeShare} className={`${base} bg-ink text-violet`}>
           Share
         </button>
       )}
-      <button
-        onClick={copy}
-        className="rounded-full border border-white/30 px-4 py-2 text-sm font-semibold"
-      >
-        {copied ? "Copied" : "Copy link"}
+      <button onClick={copy} className={`${base} border border-white/25 text-ink`}>
+        {copied ? "Link copied" : "Copy link"}
       </button>
     </div>
   );

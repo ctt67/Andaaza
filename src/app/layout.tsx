@@ -1,8 +1,23 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import Link from "next/link";
 import "./globals.css";
 import { BRAND } from "@/lib/brand";
 import { siteUrl } from "@/lib/env";
+
+const bricolage = localFont({
+  src: "../fonts/bricolage.woff2",
+  variable: "--font-bricolage",
+  weight: "200 800",
+  display: "swap",
+});
+
+const figtree = localFont({
+  src: "../fonts/figtree.woff2",
+  variable: "--font-figtree",
+  weight: "300 900",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
@@ -10,29 +25,42 @@ export const metadata: Metadata = {
   description: BRAND.description,
 };
 
-export const viewport: Viewport = { themeColor: "#0b0b12" };
+export const viewport: Viewport = { themeColor: "#241552" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${bricolage.variable} ${figtree.variable}`}>
       <body className="min-h-dvh antialiased">
-        <div className="mx-auto flex min-h-dvh max-w-xl flex-col px-4">
-          <nav className="flex items-center justify-between py-4">
-            <Link href="/" className="text-2xl font-black tracking-tight">
-              {BRAND.name}
-              <span className="text-[var(--accent)]">.</span>
+        <div className="mx-auto flex min-h-dvh max-w-[34rem] flex-col px-5">
+          <nav className="flex items-center justify-between pb-2 pt-5">
+            <Link
+              href="/"
+              className="font-display text-[1.65rem] font-extrabold leading-none tracking-[-0.03em]"
+            >
+              Andaaza<span className="text-marigold">.</span>
             </Link>
-            <div className="flex gap-4 text-sm font-semibold text-white/80">
-              <Link href="/">Play</Link>
-              <Link href="/leaderboard">Leaderboard</Link>
+            <div className="flex gap-1 text-sm font-semibold">
+              <Link href="/" className="rounded-full px-3 py-1.5 text-muted hover:text-ink">
+                Play
+              </Link>
+              <Link
+                href="/leaderboard"
+                className="rounded-full px-3 py-1.5 text-muted hover:text-ink"
+              >
+                Leaderboard
+              </Link>
             </div>
           </nav>
-          <main className="flex-1 pb-10">{children}</main>
-          <footer className="space-y-2 border-t border-white/10 py-6 text-xs text-white/50">
-            <p>{BRAND.disclaimer}</p>
-            <p className="flex gap-4">
-              <Link href="/terms">Terms</Link>
-              <Link href="/privacy">Privacy</Link>
+          <main className="flex-1 pb-12 pt-4">{children}</main>
+          <footer className="space-y-3 border-t border-white/10 py-7 text-xs leading-relaxed text-muted">
+            <p className="max-w-[46ch]">{BRAND.disclaimer}</p>
+            <p className="flex gap-5 font-semibold">
+              <Link href="/terms" className="hover:text-ink">
+                Terms
+              </Link>
+              <Link href="/privacy" className="hover:text-ink">
+                Privacy
+              </Link>
             </p>
           </footer>
         </div>

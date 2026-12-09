@@ -16,6 +16,17 @@ type Props = {
 type MyPick = { id: string; option_id: string };
 type CrowdMap = Record<string, Record<string, number>>;
 
+function timeLeft(iso: string, now: number): string {
+  const ms = new Date(iso).getTime() - now;
+  if (ms <= 0) return "now";
+  const mins = Math.floor(ms / 60000);
+  const days = Math.floor(mins / 1440);
+  const hours = Math.floor((mins % 1440) / 60);
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0) return `${hours}h ${mins % 60}m`;
+  return `${Math.max(1, mins)}m`;
+}
+
 export default function PicksBoard({ events, seasonName, challenger }: Props) {
   const supabase = supabaseBrowser();
   const [user, setUser] = useState<User | null>(null);
@@ -28,8 +39,14 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
   const [adult, setAdult] = useState(false);
   const [origin, setOrigin] = useState("");
   const [changed, setChanged] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
 
   const eventIds = useMemo(() => events.map((e) => e.id), [events]);
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, []);
 
   const loadCrowd = useCallback(async () => {
     if (!eventIds.length) return;
@@ -108,7 +125,7 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
       await Promise.all([loadCrowd(), loadChallenger()]);
     } catch (e) {
       console.error(e);
-      setError("That pick didn't save. Check your connection and try again.");
+      setError("That pick didn't save. Check your connection and tap it again.");
     } finally {
       setBusy(null);
     }
@@ -116,7 +133,7 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
 
   async function lockIn() {
     if (!adult) {
-      setError("Please confirm you're 18 or older first.");
+      setError("Tick the box to confirm you're 18 or older.");
       return;
     }
     setError(null);
@@ -136,35 +153,46 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
 
   const pickedCount = Object.keys(mine).length;
   const signedIn = !!user && !user.is_anonymous;
+  const nextLock = events
+    .filter((e) => !isLocked(e))
+    .map((e) => e.lock_at)
+    .sort()[0];
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-widest text-[var(--accent-2)]">
-          {seasonName}
+    <div className="space-y-10">
+      <header className="space-y-4">
+        <p className="text-sm font-semibold text-muted">{seasonName}</p>
+        <h1 className="font-display text-[2.9rem] font-extrabold leading-[0.92] tracking-[-0.035em]">
+          Tera andaaza kya hai?
+        </h1>
+        <p className="max-w-[34ch] text-[1.05rem] leading-snug text-muted">
+          Pick before it locks. Call an upset most fans missed and you score big.
         </p>
-        <h1 className="text-3xl font-black leading-tight">Call it before it happens.</h1>
-        <p className="text-sm text-white/70">
-          Pick before the lock. Get it right when most fans got it wrong and you score big.
-        </p>
+        {nextLock && (
+          <p className="inline-flex items-center gap-2 rounded-full bg-violet-2 px-4 py-2 text-sm font-semibold">
+            <span className="h-2 w-2 rounded-full bg-marigold" aria-hidden />
+            Next pick locks in {timeLeft(nextLock, now)}
+          </p>
+        )}
       </header>
 
       {ready && !signedIn && (
-        <div className="rounded-2xl border border-dashed border-white/30 p-3 text-xs text-white/70">
-          You&apos;re playing as a guest. You can pick and see what fans think, but guest picks
-          aren&apos;t counted. Sign in with Google to lock your picks in.
-        </div>
+        <p className="border-l-2 border-marigold pl-4 text-sm leading-relaxed text-muted">
+          You&apos;re playing as a guest. Guest picks are{" "}
+          <strong className="text-ink">kaccha</strong>: you see the crowd, but your pick
+          doesn&apos;t count. Sign in to make them <strong className="text-ink">pakka</strong>.
+        </p>
       )}
 
       {challenger && (
-        <div className="rounded-2xl border border-[var(--accent)]/50 bg-[var(--accent)]/10 p-4 text-sm">
-          <strong>{challenger.name}</strong> challenged you. Make your picks to see theirs.
-        </div>
+        <p className="rounded-2xl bg-rani px-5 py-4 font-display text-lg font-bold leading-snug text-white">
+          {challenger.name} challenged you. Make your picks to see theirs.
+        </p>
       )}
 
       {events.length === 0 && (
-        <p className="rounded-2xl bg-white/5 p-6 text-center text-white/70">
-          No picks open right now. Check back soon.
+        <p className="rounded-3xl bg-violet-2 p-8 text-center text-muted">
+          No picks are open right now. The next one goes up before the next eviction.
         </p>
       )}
 
@@ -173,7 +201,7 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
         const myPick = mine[event.id];
         const counts = crowd[event.id] ?? {};
         const total = Object.values(counts).reduce((a, b) => a + b, 0);
-        // A signed-in player's own pick is in the counts. Show the split of everyone else.
+        // A signed-in player's own pick is in the counts. Show everyone else.
         const mineCounted = signedIn && !!myPick;
         const othersTotal = Math.max(0, total - (mineCounted ? 1 : 0));
         const othersFor = (optId: string) =>
@@ -181,69 +209,95 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
         const enough = othersTotal >= MIN_SAMPLE;
         const showSplit = (!!myPick || locked) && othersTotal > 0;
 
+        const status =
+          event.status === "settled"
+            ? "Result is in"
+            : event.status === "void"
+              ? "Cancelled, no points"
+              : locked
+                ? "Locked"
+                : `Locks ${formatIST(event.lock_at)}`;
+
         return (
-          <section key={event.id} className="rounded-3xl bg-white/5 p-4 ring-1 ring-white/10">
-            <div className="mb-3 flex items-start justify-between gap-3">
-              <h2 className="text-lg font-bold">{event.title}</h2>
-              <span className="shrink-0 rounded-full bg-black/40 px-3 py-1 text-[11px] text-white/70">
-                {event.status === "settled"
-                  ? "Result in"
-                  : event.status === "void"
-                    ? "Cancelled"
-                    : locked
-                      ? "Locked"
-                      : `Locks ${formatIST(event.lock_at)}`}
-              </span>
+          <section key={event.id} className="space-y-4">
+            <div className="space-y-1">
+              <h2 className="font-display text-[1.6rem] font-bold leading-[1.05] tracking-[-0.02em]">
+                {event.title}
+              </h2>
+              <p className="text-sm text-muted">{status}</p>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="space-y-2.5">
               {event.options.map((opt) => {
                 const selected = myPick?.option_id === opt.id;
                 const winner = event.winners.includes(opt.id);
-                const pct = othersTotal ? Math.round((othersFor(opt.id) / othersTotal) * 100) : 0;
+                const n = othersFor(opt.id);
+                const pct = othersTotal ? Math.round((n / othersTotal) * 100) : 0;
+                const pakka = selected && signedIn;
+                const kaccha = selected && !signedIn;
+
                 return (
                   <button
                     key={opt.id}
                     disabled={locked || busy === event.id}
                     onClick={() => pick(event, opt.id)}
-                    className={`relative flex items-center gap-3 overflow-hidden rounded-2xl px-3 py-3 text-left transition ${
-                      selected && signedIn
-                        ? "bg-[var(--accent)] text-black"
-                        : selected
-                          ? "border-2 border-dashed border-[var(--accent)] bg-[var(--accent)]/15"
-                          : "bg-black/40 hover:bg-black/60 disabled:hover:bg-black/40"
-                    } ${winner ? "ring-2 ring-[var(--accent-2)]" : ""}`}
+                    aria-pressed={selected}
+                    className={`relative flex w-full items-center gap-4 overflow-hidden rounded-[20px] px-4 py-3.5 text-left transition-colors ${
+                      pakka
+                        ? "bg-rani text-white"
+                        : kaccha
+                          ? "bg-violet-2 outline-2 outline-dashed outline-rani -outline-offset-2"
+                          : "bg-violet-2 hover:bg-violet-3 disabled:hover:bg-violet-2"
+                    } ${winner ? "ring-[3px] ring-marigold ring-offset-2 ring-offset-violet" : ""}`}
                   >
                     {showSplit && (
                       <span
                         aria-hidden
-                        className={`absolute inset-y-0 left-0 transition-all duration-500 ${selected ? "bg-black/15" : "bg-white/10"}`}
+                        className={`absolute inset-y-0 left-0 transition-[width] duration-700 ease-out ${
+                          pakka ? "bg-black/15" : "bg-white/[0.07]"
+                        }`}
                         style={{ width: `${pct}%` }}
                       />
                     )}
+
                     <span
-                      className={`relative grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold ${
-                        selected ? "bg-black text-[var(--accent)]" : "bg-white/15"
+                      className={`relative grid h-12 w-12 shrink-0 place-items-center rounded-full font-display text-lg font-extrabold ${
+                        pakka ? "bg-white text-rani" : "bg-violet-3 text-ink"
                       }`}
                     >
                       {initials(opt.label)}
                     </span>
-                    <span className="relative flex-1 font-semibold">
-                      {opt.label}
-                      {selected && !signedIn && (
-                        <span className="ml-2 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
-                          Not counted
+
+                    <span className="relative min-w-0 flex-1">
+                      <span className="block font-display text-[1.3rem] font-bold leading-tight tracking-[-0.01em]">
+                        {opt.label}
+                      </span>
+                      {(pakka || kaccha || winner) && (
+                        <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                          {(pakka || kaccha) && (
+                            <span
+                              key={`${opt.id}-${signedIn}`}
+                              className={`stamp rounded-md border-2 px-2 py-px font-display text-sm font-extrabold ${
+                                pakka ? "border-marigold text-marigold" : "border-rani text-rani"
+                              }`}
+                            >
+                              {pakka ? "Pakka" : "Kaccha"}
+                            </span>
+                          )}
+                          {winner && (
+                            <span className="text-sm font-semibold text-marigold">
+                              {pakka ? "You called it" : "Result"}
+                            </span>
+                          )}
                         </span>
                       )}
                     </span>
-                    {winner && (
-                      <span className="relative text-xs font-bold uppercase">Result</span>
-                    )}
+
                     {showSplit && (
-                      <span className="relative text-right text-sm font-bold leading-tight">
-                        {pct}%
-                        <span className="block text-[11px] font-semibold opacity-70">
-                          {othersFor(opt.id)} {othersFor(opt.id) === 1 ? "fan" : "fans"}
+                      <span className="relative w-14 shrink-0 text-right leading-tight">
+                        <span className="block font-display text-lg font-extrabold">{pct}%</span>
+                        <span className="block text-[11px] font-semibold opacity-75">
+                          {n} {n === 1 ? "fan" : "fans"}
                         </span>
                       </span>
                     )}
@@ -252,78 +306,96 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
               })}
             </div>
 
-            {changed === event.id && (
-              <p className="mt-3 text-sm font-semibold text-[var(--accent-2)]">Pick changed</p>
-            )}
+            <div className="space-y-2 text-sm leading-relaxed text-muted">
+              {changed === event.id && (
+                <p className="font-semibold text-marigold">Pick changed</p>
+              )}
 
-            {myPick && !signedIn && (
-              <p className="mt-3 text-sm text-white/80">
-                Guest pick, not counted yet. Sign in to lock it in and get your receipt.
-              </p>
-            )}
+              {myPick && !signedIn && (
+                <p>Kaccha pick. Sign in to make it count and get your saboot.</p>
+              )}
 
-            {myPick && signedIn && (
-              <p className="mt-3 text-sm text-white/80">
-                {enough ? (
-                  <>
-                    <strong>
-                      {Math.round((othersFor(myPick.option_id) / othersTotal) * 100)}% of other fans
-                    </strong>{" "}
-                    made the same call.
-                  </>
-                ) : (
-                  <>
-                    You&apos;re one of the first <strong>{total}</strong>{" "}
-                    {total === 1 ? "fan" : "fans"} to call this
-                    {othersTotal > 0 &&
-                      `, and ${othersFor(myPick.option_id)} of the other ${othersTotal} picked the same`}
-                    .
-                  </>
-                )}
-              </p>
-            )}
+              {myPick && signedIn && (
+                <p>
+                  {enough ? (
+                    <>
+                      <strong className="text-ink">
+                        {Math.round((othersFor(myPick.option_id) / othersTotal) * 100)}% of other
+                        fans
+                      </strong>{" "}
+                      made the same call.
+                    </>
+                  ) : (
+                    <>
+                      You&apos;re one of the first <strong className="text-ink">{total}</strong>{" "}
+                      {total === 1 ? "fan" : "fans"} to call this
+                      {othersTotal > 0 &&
+                        `, and ${othersFor(myPick.option_id)} of the other ${othersTotal} picked the same`}
+                      .
+                    </>
+                  )}
+                </p>
+              )}
 
-            {challenger && (
-              <p className="mt-2 text-sm text-white/70">
-                {theirs[event.id]
-                  ? `${challenger.name} picked: ${theirs[event.id]}`
-                  : myPick
-                    ? `${challenger.name} hasn't picked this yet.`
-                    : `Pick to reveal ${challenger.name}'s call.`}
-              </p>
-            )}
+              {challenger && (
+                <p>
+                  {theirs[event.id]
+                    ? `${challenger.name} picked ${theirs[event.id]}.`
+                    : myPick
+                      ? `${challenger.name} hasn't picked this one yet.`
+                      : `Pick to see ${challenger.name}'s call.`}
+                </p>
+              )}
 
-            {signedIn && myPick && (
-              <Link
-                href={`/p/${myPick.id}`}
-                className="mt-3 inline-block text-sm font-semibold text-[var(--accent-2)] underline"
-              >
-                Get your receipt
-              </Link>
-            )}
+              {signedIn && myPick && (
+                <Link
+                  href={`/p/${myPick.id}`}
+                  className="inline-block rounded-full border border-white/25 px-4 py-2 font-semibold text-ink hover:border-white/60"
+                >
+                  Get your saboot
+                </Link>
+              )}
+            </div>
           </section>
         );
       })}
 
-      {error && <p className="rounded-xl bg-red-500/20 p-3 text-sm text-red-200">{error}</p>}
+      {error && (
+        <p role="alert" className="rounded-2xl bg-rani/20 p-4 text-sm font-semibold text-ink">
+          {error}
+        </p>
+      )}
+
+      {ready && signedIn && pickedCount > 0 && origin && (
+        <section className="space-y-3 rounded-[28px] bg-violet-2 p-6">
+          <h2 className="font-display text-2xl font-bold tracking-[-0.02em]">Challenge a friend</h2>
+          <p className="text-sm leading-relaxed text-muted">
+            They pick first. Then you both see each other&apos;s calls.
+          </p>
+          <ShareButtons
+            url={`${origin}/vs/${user!.id}`}
+            text="Tera andaaza vs mera. Dekhte hain kaun sahi nikalta hai."
+          />
+        </section>
+      )}
 
       {ready && pickedCount > 0 && !signedIn && (
         <>
-          <div className="h-56" aria-hidden />
-          <section className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-xl space-y-3 rounded-t-3xl bg-[var(--accent-2)] p-5 text-black shadow-2xl">
-            <h2 className="text-lg font-black">
-              Your {pickedCount === 1 ? "pick isn't" : "picks aren't"} counted yet.
+          <div className="h-60" aria-hidden />
+          <section className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[34rem] space-y-3 rounded-t-[28px] bg-marigold px-6 pb-6 pt-5 text-violet shadow-[0_-12px_40px_rgba(20,8,50,0.45)]">
+            <h2 className="font-display text-[1.45rem] font-extrabold leading-tight tracking-[-0.02em]">
+              Your {pickedCount === 1 ? "pick is" : "picks are"} kaccha.
             </h2>
-            <p className="text-xs">
-              Sign in to lock {pickedCount === 1 ? "it" : "them"} in, get a timestamped receipt and
-              join the leaderboard. Takes one tap.
+            <p className="text-sm font-medium leading-snug">
+              Sign in to make {pickedCount === 1 ? "it" : "them"} pakka: counted, on the
+              leaderboard, with a saboot to show off.
             </p>
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex items-center gap-3 text-sm font-semibold">
               <input
                 type="checkbox"
                 checked={adult}
                 onChange={(e) => setAdult(e.target.checked)}
-                className="h-5 w-5"
+                className="h-5 w-5 accent-violet"
               />
               <span>
                 I&apos;m 18 or older and agree to the{" "}
@@ -334,25 +406,12 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
             </label>
             <button
               onClick={lockIn}
-              className="w-full rounded-full bg-black px-5 py-3 font-bold text-white"
+              className="w-full rounded-full bg-violet px-5 py-3.5 font-display text-lg font-bold text-ink"
             >
-              Lock in with Google
+              Make it pakka with Google
             </button>
           </section>
         </>
-      )}
-
-      {ready && signedIn && pickedCount > 0 && origin && (
-        <section className="space-y-3 rounded-3xl bg-white/5 p-5 ring-1 ring-white/10">
-          <h2 className="text-lg font-bold">Challenge a friend</h2>
-          <p className="text-sm text-white/70">
-            They make their picks, then both of you see each other&apos;s calls.
-          </p>
-          <ShareButtons
-            url={`${origin}/vs/${user!.id}`}
-            text="Think you know this show better than me? Prove it."
-          />
-        </section>
       )}
     </div>
   );

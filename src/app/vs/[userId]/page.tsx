@@ -37,7 +37,7 @@ export default async function ChallengePage({ params }: Params) {
   await ensureProfile(supabase, user);
   const season = await getLiveSeason(supabase);
   if (!season) {
-    return <p className="text-white/70">No season is live right now. Check back soon.</p>;
+    return <p className="text-muted">No season is live right now. Check back soon.</p>;
   }
   const events = await getEvents(supabase, season.id);
   return <PicksBoard events={events} seasonName={season.name} challenger={challenger} />;

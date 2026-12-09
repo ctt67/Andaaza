@@ -11,7 +11,7 @@ type Row = { user_id: string; display_name: string; points: number; correct: num
 export default async function LeaderboardPage() {
   const supabase = await supabaseServer();
   const season = await getLiveSeason(supabase);
-  if (!season) return <p className="text-white/70">No season is live right now.</p>;
+  if (!season) return <p className="text-muted">No season is live right now.</p>;
 
   const [{ data }, { data: auth }] = await Promise.all([
     supabase.rpc("get_leaderboard", { p_season: season.id }),
@@ -22,34 +22,49 @@ export default async function LeaderboardPage() {
   await ensureProfile(supabase, auth.user);
 
   return (
-    <div className="space-y-4">
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-widest text-[var(--accent-2)]">
-          {season.name}
-        </p>
-        <h1 className="text-3xl font-black">Leaderboard</h1>
-        <p className="text-sm text-white/70">
+    <div className="space-y-8">
+      <header className="space-y-3">
+        <p className="text-sm font-semibold text-muted">{season.name}</p>
+        <h1 className="font-display text-[2.9rem] font-extrabold leading-[0.92] tracking-[-0.035em]">
+          Sabse sahi andaaza
+        </h1>
+        <p className="max-w-[36ch] leading-snug text-muted">
           50 points for every correct call, plus up to 50 more when few fans saw it coming.
         </p>
       </header>
 
       {rows.length === 0 ? (
-        <p className="rounded-2xl bg-white/5 p-6 text-center text-white/70">
-          No results yet. Scores appear once the first result is in.
+        <p className="rounded-3xl bg-violet-2 p-8 text-center text-muted">
+          No results yet. Scores show up here once the first result is in.
         </p>
       ) : (
-        <ol className="divide-y divide-white/10 rounded-2xl bg-white/5">
-          {rows.map((r, i) => (
-            <li
-              key={r.user_id}
-              className={`flex items-center gap-3 px-4 py-3 ${r.user_id === me ? "bg-[var(--accent)]/20" : ""}`}
-            >
-              <span className="w-6 text-right font-bold text-white/60">{i + 1}</span>
-              <span className="flex-1 font-semibold">{r.display_name}</span>
-              <span className="text-xs text-white/60">{Number(r.correct)} correct</span>
-              <span className="w-16 text-right font-black">{Number(r.points)}</span>
-            </li>
-          ))}
+        <ol className="space-y-2">
+          {rows.map((r, i) => {
+            const isMe = r.user_id === me;
+            const top = i === 0;
+            return (
+              <li
+                key={r.user_id}
+                className={`flex items-center gap-4 rounded-[18px] px-4 py-3.5 ${
+                  isMe ? "bg-rani text-white" : top ? "bg-marigold text-violet" : "bg-violet-2"
+                }`}
+              >
+                <span className="w-7 text-right font-display text-xl font-extrabold opacity-80">
+                  {i + 1}
+                </span>
+                <span className="flex-1 truncate font-display text-lg font-bold">
+                  {r.display_name}
+                  {isMe && <span className="ml-2 text-sm font-semibold opacity-80">you</span>}
+                </span>
+                <span className="text-right leading-tight">
+                  <span className="block font-display text-xl font-extrabold">{Number(r.points)}</span>
+                  <span className="block text-[11px] font-semibold opacity-75">
+                    {Number(r.correct)} correct
+                  </span>
+                </span>
+              </li>
+            );
+          })}
         </ol>
       )}
     </div>

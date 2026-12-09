@@ -24,4 +24,4 @@ npm run dev
 
 See [SETUP.md](SETUP.md) for Supabase, Google and Vercel setup.
 
-Fonts: Inter, under the SIL Open Font License (`assets/fonts/OFL-LICENSE.txt`).
+Fonts: Bricolage Grotesque and Figtree, under the SIL Open Font License (see `assets/fonts/`).
