@@ -38,7 +38,12 @@ function toIstInput(iso: string): string {
   return new Date(new Date(iso).getTime() + 5.5 * 3600 * 1000).toISOString().slice(0, 16);
 }
 
-export default async function AdminPage() {
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ auth_error?: string }>;
+}) {
+  const { auth_error: authError } = await searchParams;
   const admin = await currentAdmin();
 
   if (!admin) {
@@ -50,6 +55,11 @@ export default async function AdminPage() {
     return (
       <div className="space-y-4 rounded-3xl bg-white/5 p-6">
         <h1 className="text-2xl font-black">Admin</h1>
+        {authError && (
+          <p className="rounded-xl bg-red-500/20 p-3 text-sm text-red-200">
+            Sign-in problem: {authError}
+          </p>
+        )}
         {signedIn ? (
           <p className="text-sm text-white/70">
             Signed in as {user!.email}, which isn&apos;t on the admin list. Add it to ADMIN_EMAILS

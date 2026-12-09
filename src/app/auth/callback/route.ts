@@ -9,12 +9,20 @@ export async function GET(request: Request) {
   const adult = url.searchParams.get("adult") === "1";
   const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/";
 
-  const supabase = await supabaseServer();
+  const back = (message: string) => {
+    const target = new URL(safeNext, url.origin);
+    target.searchParams.set("auth_error", message.slice(0, 200));
+    return NextResponse.redirect(target);
+  };
 
-  if (code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) return NextResponse.redirect(new URL("/?auth_error=1", url.origin));
-  }
+  // Supabase reports failures as ?error=...&error_description=...
+  const providerError = url.searchParams.get("error_description") ?? url.searchParams.get("error");
+  if (providerError) return back(providerError);
+  if (!code) return back("No sign-in code came back from Supabase");
+
+  const supabase = await supabaseServer();
+  const { error } = await supabase.auth.exchangeCodeForSession(code);
+  if (error) return back(error.message);
 
   const {
     data: { user },
