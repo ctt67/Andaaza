@@ -6,6 +6,7 @@ import type { User } from "@supabase/supabase-js";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { MIN_SAMPLE, formatIST, initials, isLocked, type GameEvent } from "@/lib/types";
 import ShareButtons from "@/components/ShareButtons";
+import { reminderUrl, signInWithGoogle, track } from "@/lib/client-actions";
 
 type Props = {
   events: GameEvent[];
@@ -72,6 +73,10 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
   }, [supabase, challenger, eventIds]);
 
   useEffect(() => {
+    if (challenger) track("challenge_open", { challenger: challenger.id });
+  }, [challenger]);
+
+  useEffect(() => {
     setOrigin(window.location.origin);
     (async () => {
       const {
@@ -118,6 +123,7 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
       if (pickError || !data) throw pickError ?? new Error("Pick not saved");
       const previous = mine[event.id]?.option_id;
       setMine((m) => ({ ...m, [event.id]: { id: data.id, option_id: data.option_id } }));
+      track("pick", { event: event.id, guest: !!current.is_anonymous, change: !!previous });
       if (previous && previous !== optionId) {
         setChanged(event.id);
         setTimeout(() => setChanged((c) => (c === event.id ? null : c)), 2000);
@@ -137,18 +143,7 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
       return;
     }
     setError(null);
-    const redirectTo = `${window.location.origin}/auth/callback?adult=1&next=${encodeURIComponent(
-      window.location.pathname,
-    )}`;
-    if (user?.is_anonymous) {
-      const { error: linkError } = await supabase.auth.linkIdentity({
-        provider: "google",
-        options: { redirectTo },
-      });
-      if (!linkError) return;
-      console.warn("Linking failed, falling back to sign-in", linkError);
-    }
-    await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
+    await signInWithGoogle(user, window.location.pathname);
   }
 
   const pickedCount = Object.keys(mine).length;
@@ -224,7 +219,20 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
               <h2 className="font-display text-[1.6rem] font-bold leading-[1.05] tracking-[-0.02em]">
                 {event.title}
               </h2>
-              <p className="text-sm text-muted">{status}</p>
+              <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+                <span>{status}</span>
+                {!locked && origin && (
+                  <a
+                    href={reminderUrl(event.title, event.lock_at, origin)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => track("remind", { event: event.id })}
+                    className="font-semibold text-marigold underline-offset-4 hover:underline"
+                  >
+                    Remind me
+                  </a>
+                )}
+              </p>
             </div>
 
             <div className="space-y-2.5">
@@ -370,11 +378,16 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
         <section className="space-y-3 rounded-[28px] bg-violet-2 p-6">
           <h2 className="font-display text-2xl font-bold tracking-[-0.02em]">Challenge a friend</h2>
           <p className="text-sm leading-relaxed text-muted">
-            They pick first. Then you both see each other&apos;s calls.
+            They pick first. Then you both see each other&apos;s calls. Got a whole group?{" "}
+            <Link href="/me" className="font-semibold text-ink underline underline-offset-4">
+              Start a league
+            </Link>
+            .
           </p>
           <ShareButtons
             url={`${origin}/vs/${user!.id}`}
             text="Tera andaaza vs mera. Dekhte hain kaun sahi nikalta hai."
+            kind="challenge"
           />
         </section>
       )}

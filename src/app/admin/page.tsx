@@ -88,6 +88,14 @@ export default async function AdminPage({
   const { data: crowdData } = events.length
     ? await db.rpc("get_crowd", { p_event_ids: events.map((e) => e.id) })
     : { data: [] };
+  const since = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
+  const [{ data: statData }, { data: eventCountData }] = await Promise.all([
+    db.rpc("game_stats"),
+    db.rpc("event_counts", { p_since: since }),
+  ]);
+  const stats = (statData as Record<string, number>[] | null)?.[0] ?? null;
+  const eventCounts = (eventCountData ?? []) as { name: string; total: number; people: number }[];
+
   const counts: Record<string, number> = {};
   for (const r of (crowdData ?? []) as { option_id: string; picks: number }[]) {
     counts[r.option_id] = Number(r.picks);
@@ -105,6 +113,45 @@ export default async function AdminPage({
       {adminError && (
         <p className="rounded-xl bg-red-500/20 p-3 text-sm text-red-200">Didn&apos;t save: {adminError}</p>
       )}
+
+      <section className="space-y-3 rounded-3xl bg-white/5 p-5">
+        <h2 className="text-lg font-bold">How the test is going</h2>
+        {stats && (
+          <div className="grid grid-cols-2 gap-2 text-sm">
+            {[
+              ["Signed-in players", stats.signed_in_players],
+              ["Guest players", stats.guest_players],
+              ["Signed-in picks", stats.signed_in_picks],
+              ["Guest picks", stats.guest_picks],
+              ["Leagues", stats.leagues],
+              ["League members", stats.league_members],
+            ].map(([label, value]) => (
+              <div key={String(label)} className="rounded-xl bg-black/30 px-3 py-2">
+                <p className="text-xl font-black">{Number(value)}</p>
+                <p className="text-xs text-white/60">{label}</p>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="pt-2 text-xs text-white/60">Actions in the last 7 days (total, people)</p>
+        {eventCounts.length === 0 ? (
+          <p className="text-sm text-white/60">Nothing tracked yet.</p>
+        ) : (
+          <ul className="text-sm">
+            {eventCounts.map((e) => (
+              <li key={e.name} className="flex justify-between border-b border-white/10 py-1.5">
+                <span>{e.name}</span>
+                <span className="text-white/70">
+                  {Number(e.total)} ({Number(e.people)})
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-xs text-white/50">
+          share counts include all share buttons; open Vercel Analytics for visits and where people came from.
+        </p>
+      </section>
 
       <section className="space-y-3 rounded-3xl bg-white/5 p-5">
         <h2 className="text-lg font-bold">New season</h2>

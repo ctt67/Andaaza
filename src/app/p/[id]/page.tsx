@@ -69,7 +69,7 @@ export default async function SabootPage({ params }: Params) {
 
       <div className="space-y-3">
         <p className="text-sm text-muted">Show everyone you called it first.</p>
-        <ShareButtons url={url} text={`Maine pehle hi bol diya tha: ${r.option_label}. Saboot dekh lo.`} />
+        <ShareButtons url={url} text={`Maine pehle hi bol diya tha: ${r.option_label}. Saboot dekh lo.`} kind="saboot" />
       </div>
 
       <Link

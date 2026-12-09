@@ -1,8 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { track } from "@/lib/client-actions";
 
-export default function ShareButtons({ url, text }: { url: string; text: string }) {
+export default function ShareButtons({
+  url,
+  text,
+  kind,
+}: {
+  url: string;
+  text: string;
+  kind: "saboot" | "challenge" | "league";
+}) {
   const [copied, setCopied] = useState(false);
   const [canShare, setCanShare] = useState(false);
 
@@ -13,6 +22,7 @@ export default function ShareButtons({ url, text }: { url: string; text: string 
   const whatsapp = `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`;
 
   async function nativeShare() {
+    track("share", { kind, channel: "native" });
     try {
       await navigator.share({ text, url });
     } catch {
@@ -21,6 +31,7 @@ export default function ShareButtons({ url, text }: { url: string; text: string 
   }
 
   async function copy() {
+    track("share", { kind, channel: "copy" });
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
@@ -38,6 +49,7 @@ export default function ShareButtons({ url, text }: { url: string; text: string 
         href={whatsapp}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={() => track("share", { kind, channel: "whatsapp" })}
         className={`${base} bg-[#25D366] text-[#0a2e17]`}
       >
         WhatsApp

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { Analytics } from "@vercel/analytics/next";
 import Link from "next/link";
 import "./globals.css";
 import { BRAND } from "@/lib/brand";
@@ -39,7 +40,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             >
               Andaaza<span className="text-marigold">.</span>
             </Link>
-            <div className="flex gap-1 text-sm font-semibold">
+            <div className="-mr-3 flex text-sm font-semibold">
               <Link href="/" className="rounded-full px-3 py-1.5 text-muted hover:text-ink">
                 Play
               </Link>
@@ -48,6 +49,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 className="rounded-full px-3 py-1.5 text-muted hover:text-ink"
               >
                 Leaderboard
+              </Link>
+              <Link href="/me" className="rounded-full px-3 py-1.5 text-muted hover:text-ink">
+                Me
               </Link>
             </div>
           </nav>
@@ -64,6 +68,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             </p>
           </footer>
         </div>
+        <Analytics />
       </body>
     </html>
   );
