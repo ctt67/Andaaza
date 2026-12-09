@@ -41,9 +41,9 @@ function toIstInput(iso: string): string {
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams: Promise<{ auth_error?: string }>;
+  searchParams: Promise<{ auth_error?: string; admin_error?: string }>;
 }) {
-  const { auth_error: authError } = await searchParams;
+  const { auth_error: authError, admin_error: adminError } = await searchParams;
   const admin = await currentAdmin();
 
   if (!admin) {
@@ -96,6 +96,9 @@ export default async function AdminPage({
     <div className="space-y-8">
       <h1 className="text-2xl font-black">Admin</h1>
       <p className="text-xs text-white/60">Signed in as {admin.email}. All times are IST.</p>
+      {adminError && (
+        <p className="rounded-xl bg-red-500/20 p-3 text-sm text-red-200">Didn&apos;t save: {adminError}</p>
+      )}
 
       <section className="space-y-3 rounded-3xl bg-white/5 p-5">
         <h2 className="text-lg font-bold">New season</h2>

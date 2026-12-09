@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { currentAdmin, supabaseAdmin } from "@/lib/supabase/server";
 
 async function db() {
@@ -29,7 +30,7 @@ function check(error: { message: string } | null) {
   if (error) throw new Error(error.message);
 }
 
-export async function createSeason(form: FormData) {
+async function _createSeason(form: FormData) {
   const supabase = await db();
   const showName = str(form, "show");
   const seasonName = str(form, "season");
@@ -54,7 +55,7 @@ export async function createSeason(form: FormData) {
   refresh();
 }
 
-export async function setSeasonStatus(form: FormData) {
+async function _setSeasonStatus(form: FormData) {
   const supabase = await db();
   const { error } = await supabase
     .from("seasons")
@@ -64,7 +65,7 @@ export async function setSeasonStatus(form: FormData) {
   refresh();
 }
 
-export async function createEvent(form: FormData) {
+async function _createEvent(form: FormData) {
   const supabase = await db();
   const options = str(form, "options")
     .split("\n")
@@ -92,7 +93,7 @@ export async function createEvent(form: FormData) {
   refresh();
 }
 
-export async function updateLock(form: FormData) {
+async function _updateLock(form: FormData) {
   const supabase = await db();
   const { error } = await supabase
     .from("events")
@@ -102,7 +103,7 @@ export async function updateLock(form: FormData) {
   refresh();
 }
 
-export async function addOption(form: FormData) {
+async function _addOption(form: FormData) {
   const supabase = await db();
   const label = str(form, "label");
   if (!label) return;
@@ -113,7 +114,7 @@ export async function addOption(form: FormData) {
   refresh();
 }
 
-export async function settleEvent(form: FormData) {
+async function _settleEvent(form: FormData) {
   const supabase = await db();
   const winners = form.getAll("winner").map(String);
   if (!winners.length) throw new Error("Tick at least one winning option");
@@ -125,24 +126,72 @@ export async function settleEvent(form: FormData) {
   refresh();
 }
 
-export async function voidEvent(form: FormData) {
+async function _voidEvent(form: FormData) {
   const supabase = await db();
   const { error } = await supabase.rpc("void_event", { p_event: str(form, "event_id") });
   check(error);
   refresh();
 }
 
-export async function reopenEvent(form: FormData) {
+async function _reopenEvent(form: FormData) {
   const supabase = await db();
   const { error } = await supabase.rpc("reopen_event", { p_event: str(form, "event_id") });
   check(error);
   refresh();
 }
 
-export async function deleteEvent(form: FormData) {
+async function _deleteEvent(form: FormData) {
   const supabase = await db();
   if (str(form, "confirm") !== "DELETE") throw new Error('Type DELETE to confirm');
   const { error } = await supabase.from("events").delete().eq("id", str(form, "event_id"));
   check(error);
   refresh();
+}
+
+// Show errors on the admin page instead of crashing it.
+async function run(fn: (form: FormData) => Promise<void>, form: FormData) {
+  let message: string | null = null;
+  try {
+    await fn(form);
+  } catch (e) {
+    message = e instanceof Error ? e.message : String(e);
+    console.error("Admin action failed:", message);
+  }
+  redirect(message ? `/admin?admin_error=${encodeURIComponent(message.slice(0, 300))}` : "/admin");
+}
+
+export async function createSeason(form: FormData) {
+  await run(_createSeason, form);
+}
+
+export async function setSeasonStatus(form: FormData) {
+  await run(_setSeasonStatus, form);
+}
+
+export async function createEvent(form: FormData) {
+  await run(_createEvent, form);
+}
+
+export async function updateLock(form: FormData) {
+  await run(_updateLock, form);
+}
+
+export async function addOption(form: FormData) {
+  await run(_addOption, form);
+}
+
+export async function settleEvent(form: FormData) {
+  await run(_settleEvent, form);
+}
+
+export async function voidEvent(form: FormData) {
+  await run(_voidEvent, form);
+}
+
+export async function reopenEvent(form: FormData) {
+  await run(_reopenEvent, form);
+}
+
+export async function deleteEvent(form: FormData) {
+  await run(_deleteEvent, form);
 }
