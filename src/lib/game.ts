@@ -31,13 +31,14 @@ export async function getSeasonBySlug(
 }
 
 export async function getEvents(supabase: SupabaseClient, seasonId: string): Promise<GameEvent[]> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("events")
-    .select("id,title,kind,lock_at,status,sort,options(id,label,sort),results(option_id)")
+    .select("id,title,kind,lock_at,status,sort,options!options_event_id_fkey(id,label,sort),results(option_id)")
     .eq("season_id", seasonId)
     .order("sort", { ascending: true })
     .order("created_at", { ascending: true });
 
+  if (error) console.error("getEvents failed:", error.message);
   return ((data ?? []) as EventRow[]).map((e) => ({
     id: e.id,
     title: e.title,

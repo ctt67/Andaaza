@@ -73,11 +73,11 @@ export default async function AdminPage({
   }
 
   const db = supabaseAdmin();
-  const [{ data: seasonData }, { data: eventData }] = await Promise.all([
+  const [{ data: seasonData, error: seasonError }, { data: eventData, error: eventError }] = await Promise.all([
     db.from("seasons").select("id,name,slug,status,shows(name)").order("created_at", { ascending: false }),
     db
       .from("events")
-      .select("id,season_id,title,kind,lock_at,status,sort,options(id,label,sort),results(option_id)")
+      .select("id,season_id,title,kind,lock_at,status,sort,options!options_event_id_fkey(id,label,sort),results(option_id)")
       .order("sort")
       .order("created_at"),
   ]);
@@ -96,6 +96,11 @@ export default async function AdminPage({
     <div className="space-y-8">
       <h1 className="text-2xl font-black">Admin</h1>
       <p className="text-xs text-white/60">Signed in as {admin.email}. All times are IST.</p>
+      {(seasonError || eventError) && (
+        <p className="rounded-xl bg-red-500/20 p-3 text-sm text-red-200">
+          Couldn&apos;t load: {seasonError?.message ?? eventError?.message}
+        </p>
+      )}
       {adminError && (
         <p className="rounded-xl bg-red-500/20 p-3 text-sm text-red-200">Didn&apos;t save: {adminError}</p>
       )}
