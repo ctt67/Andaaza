@@ -9,8 +9,15 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export const alt = "Prediction receipt";
 
-async function font(weight: 400 | 700 | 900) {
-  return readFile(join(process.cwd(), "assets/fonts", `inter-latin-${weight}-normal.woff`));
+// If the font files are missing on the server, fall back to the built-in font
+// rather than failing to draw the receipt at all.
+async function font(weight: 400 | 700 | 900): Promise<Buffer | null> {
+  try {
+    return await readFile(join(process.cwd(), "assets/fonts", `inter-latin-${weight}-normal.woff`));
+  } catch (e) {
+    console.error("Receipt font missing:", weight, e);
+    return null;
+  }
 }
 
 // Shrink long names so they fit on one or two lines.
@@ -122,10 +129,10 @@ export default async function Image({ params }: { params: Promise<{ id: string }
     {
       ...size,
       fonts: [
-        { name: "Inter", data: regular, weight: 400, style: "normal" },
-        { name: "Inter", data: bold, weight: 700, style: "normal" },
-        { name: "Inter", data: black, weight: 900, style: "normal" },
-      ],
+        regular && { name: "Inter", data: regular, weight: 400 as const, style: "normal" as const },
+        bold && { name: "Inter", data: bold, weight: 700 as const, style: "normal" as const },
+        black && { name: "Inter", data: black, weight: 900 as const, style: "normal" as const },
+      ].filter((f): f is NonNullable<typeof f> => Boolean(f)),
     },
   );
 }
