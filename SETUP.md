@@ -11,8 +11,8 @@ About 20 to 30 minutes. A laptop is easier than a phone for steps 1 to 3.
    - Turn on **Allow manual linking**. This lets an anonymous player attach Google and keep their picks.
    - Turn on the **Google** provider (step 2 below gives you the keys it asks for).
 4. Go to **Authentication > URL Configuration**:
-   - Site URL: your live address, e.g. `https://tukka.vercel.app`
-   - Redirect URLs: add `https://tukka.vercel.app/auth/callback` and `http://localhost:3000/auth/callback`
+   - Site URL: your live address, e.g. `https://andaaza.vercel.app`
+   - Redirect URLs: add `https://andaaza.vercel.app/auth/callback` and `http://localhost:3000/auth/callback`
 5. From **Project Settings > API**, keep these three handy (don't share them): Project URL, anon or publishable key, service role or secret key.
 
 ## 2. Google sign-in
@@ -22,7 +22,7 @@ You may be able to reuse the Google Cloud project from Careviews.
 1. In Google Cloud Console, go to **APIs & Services > Credentials > Create credentials > OAuth client ID** (type: Web application).
 2. Under **Authorised redirect URIs**, add the callback URL shown on Supabase's Google provider page. It looks like `https://<your-project>.supabase.co/auth/v1/callback`.
 3. Copy the Client ID and Client secret into Supabase's Google provider settings and save.
-4. On the **OAuth consent screen**, set the app name (Tukka) and publish it, or add test users while testing.
+4. On the **OAuth consent screen**, set the app name (Andaaza) and publish it, or add test users while testing.
 
 ## 3. Vercel
 

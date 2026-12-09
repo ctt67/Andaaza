@@ -1,4 +1,4 @@
-# Tukka
+# Andaaza
 
 Free reality TV prediction game. Fans pick before an event locks, see how the crowd split, get a shareable timestamped receipt, challenge friends and climb a leaderboard. No money, no prizes, no betting.
 

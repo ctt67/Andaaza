@@ -1,7 +1,7 @@
 // Change the brand in one place.
 export const BRAND = {
-  name: "Tukka",
-  tagline: "Tukka nahi, talent.",
+  name: "Andaaza",
+  tagline: "Tera andaaza kya hai?",
   description:
     "Free reality TV predictions. Call it before it happens, get your receipt, beat your friends.",
   disclaimer:
