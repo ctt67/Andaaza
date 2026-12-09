@@ -67,10 +67,12 @@ async function _setSeasonStatus(form: FormData) {
 
 async function _createEvent(form: FormData) {
   const supabase = await db();
-  const options = str(form, "options")
+  const kind = str(form, "kind") || "eviction";
+  let options = str(form, "options")
     .split("\n")
     .map((o) => o.trim())
     .filter(Boolean);
+  if (kind === "yesno" && options.length === 0) options = ["Haan", "Nahi"];
   if (options.length < 2) throw new Error("Add at least two options, one per line");
 
   const { data: event, error } = await supabase
@@ -78,7 +80,7 @@ async function _createEvent(form: FormData) {
     .insert({
       season_id: str(form, "season_id"),
       title: str(form, "title"),
-      kind: str(form, "kind") || "eviction",
+      kind,
       sort: Number(str(form, "sort") || 0),
       lock_at: istToIso(str(form, "lock_at")),
     })

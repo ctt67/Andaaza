@@ -99,7 +99,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
 
           <div style={{ display: "flex", flexDirection: "column", maxWidth: 860 }}>
             <span style={{ fontSize: 34, fontWeight: 700 }}>
-              {r ? `${r.display_name} ne pehle hi bol diya tha` : "Prediction"}
+              {r ? `${r.display_name} ne pehle hi bol diya tha${r.doubled ? " (Double down)" : ""}` : "Prediction"}
             </span>
             <span
               style={{

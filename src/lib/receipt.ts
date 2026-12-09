@@ -17,6 +17,7 @@ export type Receipt = {
   total_picks: number;
   is_correct: boolean | null;
   points: number | null;
+  doubled: boolean;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

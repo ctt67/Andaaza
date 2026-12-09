@@ -194,8 +194,9 @@ export default async function AdminPage({
               <summary className="cursor-pointer font-semibold">Add a pick</summary>
               <form action={createEvent} className="mt-3 grid gap-2">
                 <input type="hidden" name="season_id" value={s.id} />
-                <input name="title" placeholder="Question (e.g. Who wins Bigg Boss 20?)" className={input} required />
+                <input name="title" placeholder="Question (e.g. Will Gullu be evicted this week?)" className={input} required />
                 <select name="kind" className={input} defaultValue="eviction">
+                  <option value="yesno">Yes / No (Haan / Nahi)</option>
                   <option value="eviction">Eviction</option>
                   <option value="winner">Winner</option>
                   <option value="runner_up">Runner-up</option>
@@ -206,7 +207,7 @@ export default async function AdminPage({
                 <label className="text-xs text-white/60">Lock time (IST). Set it before the shoot, not the telecast.</label>
                 <input type="datetime-local" name="lock_at" className={input} required />
                 <input name="sort" type="number" placeholder="Order (0 first)" className={input} />
-                <textarea name="options" rows={6} placeholder={"One option per line\nContestant A\nContestant B"} className={input} required />
+                <textarea name="options" rows={6} placeholder={"One option per line\nContestant A\nContestant B\n(leave empty for Yes / No)"} className={input} />
                 <button className={`${btn} bg-[var(--accent)] text-black`}>Create pick</button>
               </form>
             </details>

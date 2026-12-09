@@ -35,7 +35,10 @@ export default async function SabootPage({ params }: Params) {
           <p className="text-sm font-semibold opacity-70">{formatIST(r.picked_at)} IST</p>
         </div>
 
-        <p className="mt-8 font-semibold">{r.display_name} ne pehle hi bol diya tha</p>
+        <p className="mt-8 font-semibold">
+          {r.display_name} ne pehle hi bol diya tha
+          {r.doubled && <span className="ml-2 rounded-md bg-marigold px-2 py-0.5 text-sm font-bold">Double down</span>}
+        </p>
         <p className="mt-1 font-display text-[3.1rem] font-extrabold leading-[0.95] tracking-[-0.04em]">
           {r.option_label}
         </p>

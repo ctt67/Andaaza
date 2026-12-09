@@ -1,0 +1,702 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import type { User } from "@supabase/supabase-js";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { MIN_SAMPLE, formatIST, initials, isLocked, type GameEvent, type Season } from "@/lib/types";
+import ShareButtons from "@/components/ShareButtons";
+import { reminderUrl, signInWithGoogle, track } from "@/lib/client-actions";
+
+type Props = {
+  events: GameEvent[];
+  seasons: Season[];
+  displayName?: string | null;
+  challenger?: { id: string; name: string } | null;
+};
+
+type MyPick = { id: string; option_id: string; doubled: boolean };
+type CrowdMap = Record<string, Record<string, number>>;
+type Stats = { points: number; streak: number; best_streak: number };
+type Settled = {
+  pick_id: string;
+  event_title: string;
+  option_label: string;
+  event_status: string;
+  is_correct: boolean | null;
+  points: number | null;
+  doubled: boolean;
+};
+
+const SEEN_KEY = "andaaza_seen_results";
+
+function timeLeft(iso: string, now: number): string {
+  const ms = new Date(iso).getTime() - now;
+  if (ms <= 0) return "now";
+  const mins = Math.floor(ms / 60000);
+  const days = Math.floor(mins / 1440);
+  const hours = Math.floor((mins % 1440) / 60);
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0) return `${hours}h ${mins % 60}m`;
+  return `${Math.max(1, mins)}m`;
+}
+
+function isYesNo(e: GameEvent): boolean {
+  if (e.kind === "yesno") return true;
+  const labels = e.options.map((o) => o.label.trim().toLowerCase());
+  return labels.length === 2 && labels.includes("haan") && labels.includes("nahi");
+}
+
+function readSeen(): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]") as string[]);
+  } catch {
+    return new Set();
+  }
+}
+
+function writeSeen(ids: string[]) {
+  try {
+    const all = Array.from(new Set([...readSeen(), ...ids])).slice(-500);
+    localStorage.setItem(SEEN_KEY, JSON.stringify(all));
+  } catch {
+    // Storage blocked; the reveal may show again, which is harmless.
+  }
+}
+
+function Flame({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden>
+      <path d="M12 3c2 4 6 5 6 10a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 4 4 0-3-1-5 0-7z" />
+    </svg>
+  );
+}
+
+export default function Feed({ events, seasons, displayName, challenger }: Props) {
+  const supabase = supabaseBrowser();
+  const [user, setUser] = useState<User | null>(null);
+  const [ready, setReady] = useState(false);
+  const [mine, setMine] = useState<Record<string, MyPick>>({});
+  const [crowd, setCrowd] = useState<CrowdMap>({});
+  const [theirs, setTheirs] = useState<Record<string, string>>({});
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [reveal, setReveal] = useState<Settled[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [adult, setAdult] = useState(false);
+  const [origin, setOrigin] = useState("");
+  const [changed, setChanged] = useState<string | null>(null);
+  const [tab, setTab] = useState<string>("all");
+  const [now, setNow] = useState(() => Date.now());
+
+  const eventIds = useMemo(() => events.map((e) => e.id), [events]);
+  const seasonById = useMemo(() => Object.fromEntries(seasons.map((s) => [s.id, s])), [seasons]);
+  const signedIn = !!user && !user.is_anonymous;
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    if (challenger) track("challenge_open", { challenger: challenger.id });
+  }, [challenger]);
+
+  const loadCrowd = useCallback(async () => {
+    if (!eventIds.length) return;
+    const { data } = await supabase.rpc("get_crowd", { p_event_ids: eventIds });
+    const map: CrowdMap = {};
+    for (const row of (data ?? []) as { event_id: string; option_id: string; picks: number }[]) {
+      (map[row.event_id] ??= {})[row.option_id] = Number(row.picks);
+    }
+    setCrowd(map);
+  }, [supabase, eventIds]);
+
+  const loadChallenger = useCallback(async () => {
+    if (!challenger || !eventIds.length) return;
+    const { data } = await supabase.rpc("get_challenge_picks", { p_user: challenger.id, p_event_ids: eventIds });
+    const map: Record<string, string> = {};
+    for (const r of (data ?? []) as { event_id: string; option_label: string }[]) map[r.event_id] = r.option_label;
+    setTheirs(map);
+  }, [supabase, challenger, eventIds]);
+
+  const loadStats = useCallback(async () => {
+    const { data } = await supabase.rpc("get_my_stats");
+    const row = (data as Stats[] | null)?.[0];
+    if (row) setStats({ points: Number(row.points), streak: Number(row.streak), best_streak: Number(row.best_streak) });
+  }, [supabase]);
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+    (async () => {
+      const {
+        data: { user: current },
+      } = await supabase.auth.getUser();
+      setUser(current);
+      if (current) {
+        const [{ data: pickData }, { data: settledData }] = await Promise.all([
+          eventIds.length
+            ? supabase.from("picks").select("id,event_id,option_id,doubled").in("event_id", eventIds)
+            : Promise.resolve({ data: [] }),
+          supabase.rpc("get_my_picks"),
+        ]);
+        const map: Record<string, MyPick> = {};
+        for (const p of (pickData ?? []) as { id: string; event_id: string; option_id: string; doubled: boolean }[]) {
+          map[p.event_id] = { id: p.id, option_id: p.option_id, doubled: p.doubled };
+        }
+        setMine(map);
+
+        // Results the player hasn't seen yet, newest first.
+        const seen = readSeen();
+        const fresh = ((settledData ?? []) as Settled[])
+          .filter((r) => r.event_status === "settled" && !seen.has(r.pick_id))
+          .slice(0, 5);
+        if (fresh.length) {
+          setReveal(fresh);
+          track("reveal_view", { count: fresh.length });
+        }
+        if (!current.is_anonymous) await loadStats();
+      }
+      await Promise.all([loadCrowd(), loadChallenger()]);
+      setReady(true);
+    })();
+  }, [supabase, eventIds, loadCrowd, loadChallenger, loadStats]);
+
+  async function pick(event: GameEvent, optionId: string) {
+    if (isLocked(event) || busy) return;
+    setBusy(event.id);
+    setError(null);
+    try {
+      let current: User | null = user;
+      if (!current) {
+        const { data, error: anonError } = await supabase.auth.signInAnonymously();
+        if (anonError || !data.user) throw anonError ?? new Error("No user");
+        current = data.user;
+        setUser(data.user);
+      }
+      if (!current) throw new Error("No user");
+      const { data, error: pickError } = await supabase
+        .from("picks")
+        .upsert({ user_id: current.id, event_id: event.id, option_id: optionId }, { onConflict: "user_id,event_id" })
+        .select("id,option_id,doubled")
+        .single();
+      if (pickError || !data) throw pickError ?? new Error("Pick not saved");
+      const previous = mine[event.id]?.option_id;
+      setMine((m) => ({ ...m, [event.id]: { id: data.id, option_id: data.option_id, doubled: data.doubled } }));
+      track("pick", { event: event.id, guest: !!current.is_anonymous, change: !!previous });
+      if (previous && previous !== optionId) {
+        setChanged(event.id);
+        setTimeout(() => setChanged((c) => (c === event.id ? null : c)), 2000);
+      }
+      await Promise.all([loadCrowd(), loadChallenger()]);
+    } catch (e) {
+      console.error(e);
+      setError("That pick didn't save. Check your connection and tap it again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function toggleDouble(event: GameEvent) {
+    const p = mine[event.id];
+    if (!p || !signedIn || isLocked(event)) return;
+    const on = !p.doubled;
+    setBusy(event.id);
+    const { error: rpcError } = await supabase.rpc("set_double_down", { p_pick: p.id, p_on: on });
+    setBusy(null);
+    if (rpcError) {
+      setError(rpcError.message);
+      return;
+    }
+    track("double_down", { event: event.id, on });
+    // The server moves this week's Double Down; refresh which pick holds it.
+    const { data } = await supabase.from("picks").select("id,event_id,option_id,doubled").in("event_id", eventIds);
+    const map: Record<string, MyPick> = {};
+    for (const r of (data ?? []) as { id: string; event_id: string; option_id: string; doubled: boolean }[]) {
+      map[r.event_id] = { id: r.id, option_id: r.option_id, doubled: r.doubled };
+    }
+    setMine(map);
+  }
+
+  async function lockIn() {
+    if (!adult) {
+      setError("Tick the box to confirm you're 18 or older.");
+      return;
+    }
+    setError(null);
+    await signInWithGoogle(user, window.location.pathname);
+  }
+
+  function closeReveal() {
+    writeSeen(reveal.map((r) => r.pick_id));
+    setReveal([]);
+  }
+
+  const order = (e: GameEvent) =>
+    e.status === "open" && !isLocked(e) ? 0 : e.status === "open" ? 1 : e.status === "settled" ? 2 : 3;
+  const visible = events
+    .filter((e) => tab === "all" || e.season_id === tab)
+    .sort((a, b) => {
+      const d = order(a) - order(b);
+      if (d) return d;
+      const ta = new Date(a.lock_at).getTime();
+      const tb = new Date(b.lock_at).getTime();
+      return order(a) === 0 ? ta - tb : tb - ta;
+    });
+
+  const pickedCount = Object.keys(mine).length;
+  const openCount = events.filter((e) => !isLocked(e)).length;
+  const unpicked = events.filter((e) => !isLocked(e) && !mine[e.id]).length;
+  const nextLock = events.filter((e) => !isLocked(e)).map((e) => e.lock_at).sort()[0];
+  const revealPoints = reveal.reduce((a, r) => a + (r.points ?? 0), 0);
+  const revealAllRight = reveal.length > 0 && reveal.every((r) => r.is_correct);
+  const revealAllWrong = reveal.length > 0 && reveal.every((r) => !r.is_correct);
+  const bestReveal = reveal.find((r) => r.is_correct);
+
+  return (
+    <div className="space-y-7">
+      <header className="space-y-4">
+        <h1 className="font-display text-[2.35rem] font-extrabold leading-[0.95] tracking-[-0.035em]">
+          {signedIn && displayName ? `Kya scene hai, ${displayName}?` : "Tera andaaza kya hai?"}
+        </h1>
+        <div className="flex flex-wrap gap-2 text-sm font-bold">
+          {signedIn && stats && (
+            <>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-2 px-3.5 py-2 text-marigold">
+                <Flame />
+                <span className="text-ink">
+                  {stats.streak} {stats.streak === 1 ? "call" : "calls"} in a row
+                </span>
+              </span>
+              <span className="inline-flex items-center rounded-full bg-violet-2 px-3.5 py-2">
+                {stats.points} points
+              </span>
+            </>
+          )}
+          {nextLock && (
+            <span className="inline-flex items-center gap-2 rounded-full bg-violet-2 px-3.5 py-2">
+              <span className="h-2 w-2 rounded-full bg-marigold" aria-hidden />
+              {unpicked > 0
+                ? `${unpicked} left to pick, next lock in ${timeLeft(nextLock, now)}`
+                : `All ${openCount} picked, next lock in ${timeLeft(nextLock, now)}`}
+            </span>
+          )}
+        </div>
+        {!signedIn && ready && (
+          <p className="text-sm leading-relaxed text-muted">
+            Pick before it locks. Call an upset most fans missed and you score big. Guest picks stay{" "}
+            <strong className="text-ink">kaccha</strong> until you sign in.
+          </p>
+        )}
+      </header>
+
+      {seasons.length > 1 && (
+        <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]" role="tablist">
+          {[{ id: "all", label: "For you" }, ...seasons.map((s) => ({ id: s.id, label: s.show_name ?? s.name }))].map(
+            (t) => (
+              <button
+                key={t.id}
+                role="tab"
+                aria-selected={tab === t.id}
+                onClick={() => setTab(t.id)}
+                className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold ${
+                  tab === t.id ? "bg-ink text-violet" : "bg-violet-2 text-ink hover:bg-violet-3"
+                }`}
+              >
+                {t.label}
+              </button>
+            ),
+          )}
+        </div>
+      )}
+
+      {challenger && (
+        <p className="rounded-[22px] bg-rani px-5 py-4 font-display text-lg font-bold leading-snug text-white">
+          {challenger.name} challenged you. Make your picks to see theirs.
+        </p>
+      )}
+
+      {visible.length === 0 && (
+        <p className="rounded-[26px] bg-violet-2 p-8 text-center text-muted">
+          No picks are open right now. The next one goes up before the next eviction.
+        </p>
+      )}
+
+      <div className="space-y-4">
+        {visible.map((event) => {
+          const locked = isLocked(event);
+          const myPick = mine[event.id];
+          const counts = crowd[event.id] ?? {};
+          const total = Object.values(counts).reduce((a, b) => a + b, 0);
+          const mineCounted = signedIn && !!myPick;
+          const othersTotal = Math.max(0, total - (mineCounted ? 1 : 0));
+          const othersFor = (optId: string) =>
+            Math.max(0, (counts[optId] ?? 0) - (mineCounted && myPick?.option_id === optId ? 1 : 0));
+          const enough = othersTotal >= MIN_SAMPLE;
+          const showSplit = (!!myPick || locked) && othersTotal > 0;
+          const yesNo = isYesNo(event);
+          const season = seasonById[event.season_id];
+          const msLeft = new Date(event.lock_at).getTime() - now;
+          const urgent = !locked && msLeft < 24 * 3600 * 1000;
+
+          const timer =
+            event.status === "settled"
+              ? "Result is in"
+              : event.status === "void"
+                ? "Cancelled, no points"
+                : locked
+                  ? "Locked, result soon"
+                  : `Ends in ${timeLeft(event.lock_at, now)}`;
+
+          return (
+            <article key={event.id} className="space-y-4 rounded-[26px] bg-violet-2 p-4 pb-5">
+              <div className="flex items-center justify-between gap-3 px-1 text-xs font-bold">
+                <span className="text-muted">{season?.show_name ?? season?.name}</span>
+                <span className={urgent ? "text-[#ff7cc0]" : "text-muted"}>{timer}</span>
+              </div>
+
+              <h2 className="px-1 font-display text-[1.5rem] font-bold leading-[1.06] tracking-[-0.02em]">
+                {event.title}
+              </h2>
+
+              <div className={yesNo ? "grid grid-cols-2 gap-2.5" : "space-y-2"}>
+                {event.options.map((opt) => {
+                  const selected = myPick?.option_id === opt.id;
+                  const winner = event.winners.includes(opt.id);
+                  const n = othersFor(opt.id);
+                  const pct = othersTotal ? Math.round((n / othersTotal) * 100) : 0;
+                  const pakka = selected && signedIn;
+                  const kaccha = selected && !signedIn;
+                  const tone = pakka
+                    ? "bg-rani text-white"
+                    : kaccha
+                      ? "bg-violet-3 outline-2 outline-dashed outline-rani -outline-offset-2"
+                      : "bg-violet-3/70 hover:bg-violet-3 disabled:hover:bg-violet-3/70";
+                  const ring = winner ? "ring-[3px] ring-marigold ring-offset-2 ring-offset-violet-2" : "";
+                  const stamp = (pakka || kaccha) && (
+                    <span
+                      key={`${opt.id}-${signedIn}`}
+                      className={`stamp whitespace-nowrap rounded-md border-2 px-1.5 py-px font-display text-xs font-extrabold ${
+                        pakka ? "border-marigold text-marigold" : "border-rani text-rani"
+                      }`}
+                    >
+                      {pakka ? (myPick?.doubled ? "Pakka x2" : "Pakka") : "Kaccha"}
+                    </span>
+                  );
+                  const fill = showSplit && (
+                    <span
+                      aria-hidden
+                      className={`absolute inset-y-0 left-0 transition-[width] duration-700 ease-out ${
+                        pakka ? "bg-black/15" : "bg-white/[0.07]"
+                      }`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  );
+
+                  if (yesNo) {
+                    return (
+                      <button
+                        key={opt.id}
+                        disabled={locked || busy === event.id}
+                        onClick={() => pick(event, opt.id)}
+                        aria-pressed={selected}
+                        className={`relative flex min-h-[122px] flex-col justify-between gap-3 overflow-hidden rounded-[20px] p-4 text-left transition-colors ${tone} ${ring}`}
+                      >
+                        {fill}
+                        <span className="relative flex flex-col items-start gap-2">
+                          <span className="font-display text-[1.7rem] font-extrabold leading-none tracking-[-0.02em]">
+                            {opt.label}
+                          </span>
+                          {stamp}
+                        </span>
+                        <span className="relative text-sm font-bold opacity-85">
+                          {winner
+                            ? "Result"
+                            : showSplit
+                              ? `${pct}% / ${n} ${n === 1 ? "fan" : "fans"}`
+                              : locked
+                                ? " "
+                                : "Tap to pick"}
+                        </span>
+                      </button>
+                    );
+                  }
+
+                  return (
+                    <button
+                      key={opt.id}
+                      disabled={locked || busy === event.id}
+                      onClick={() => pick(event, opt.id)}
+                      aria-pressed={selected}
+                      className={`relative flex w-full items-center gap-3.5 overflow-hidden rounded-[18px] px-3.5 py-3 text-left transition-colors ${tone} ${ring}`}
+                    >
+                      {fill}
+                      <span
+                        className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-full font-display text-base font-extrabold ${
+                          pakka ? "bg-white text-rani" : "bg-violet-2 text-ink"
+                        }`}
+                      >
+                        {initials(opt.label)}
+                      </span>
+                      <span className="relative min-w-0 flex-1">
+                        <span className="block font-display text-[1.2rem] font-bold leading-tight">{opt.label}</span>
+                        {(stamp || winner) && (
+                          <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                            {stamp}
+                            {winner && (
+                              <span className="text-xs font-bold text-marigold">{pakka ? "You called it" : "Result"}</span>
+                            )}
+                          </span>
+                        )}
+                      </span>
+                      {showSplit && (
+                        <span className="relative w-14 shrink-0 text-right leading-tight">
+                          <span className="block font-display text-lg font-extrabold">{pct}%</span>
+                          <span className="block text-[11px] font-semibold opacity-75">
+                            {n} {n === 1 ? "fan" : "fans"}
+                          </span>
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-2.5 px-1 text-sm leading-relaxed text-muted">
+                {changed === event.id && <p className="font-semibold text-marigold">Pick changed</p>}
+
+                {myPick && !signedIn && <p>Kaccha pick. Sign in to make it count and get your saboot.</p>}
+
+                {myPick && signedIn && (
+                  <p>
+                    {enough ? (
+                      <>
+                        <strong className="text-ink">
+                          {Math.round((othersFor(myPick.option_id) / othersTotal) * 100)}% of other fans
+                        </strong>{" "}
+                        made the same call.
+                      </>
+                    ) : (
+                      <>
+                        You&apos;re one of the first <strong className="text-ink">{total}</strong>{" "}
+                        {total === 1 ? "fan" : "fans"} to call this
+                        {othersTotal > 0 &&
+                          `, and ${othersFor(myPick.option_id)} of the other ${othersTotal} picked the same`}
+                        .
+                      </>
+                    )}
+                  </p>
+                )}
+
+                {challenger && (
+                  <p>
+                    {theirs[event.id]
+                      ? `${challenger.name} picked ${theirs[event.id]}.`
+                      : myPick
+                        ? `${challenger.name} hasn't picked this one yet.`
+                        : `Pick to see ${challenger.name}'s call.`}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  {signedIn && myPick && !locked && (
+                    <button
+                      onClick={() => toggleDouble(event)}
+                      disabled={busy === event.id}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-bold ${
+                        myPick.doubled ? "bg-marigold text-violet" : "border border-marigold/70 text-marigold"
+                      }`}
+                    >
+                      <Flame size={14} />
+                      {myPick.doubled ? "Doubled down" : "Double down"}
+                    </button>
+                  )}
+                  {signedIn && myPick && (
+                    <Link
+                      href={`/p/${myPick.id}`}
+                      className="rounded-full border border-white/20 px-3.5 py-2 text-sm font-semibold text-ink hover:border-white/50"
+                    >
+                      Saboot
+                    </Link>
+                  )}
+                </div>
+
+                {signedIn && myPick?.doubled && !locked && (
+                  <p className="text-xs">Right: double points. Wrong: minus 25. One Double Down per week.</p>
+                )}
+              </div>
+
+              {!locked && event.status === "open" && (
+                <p className="flex items-center justify-between gap-3 px-1 text-xs text-muted">
+                  <span>Locks {formatIST(event.lock_at)}</span>
+                  {origin && (
+                    <a
+                      href={reminderUrl(event.title, event.lock_at, origin)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => track("remind", { event: event.id })}
+                      className="font-bold text-marigold underline-offset-4 hover:underline"
+                    >
+                      Remind me
+                    </a>
+                  )}
+                </p>
+              )}
+            </article>
+          );
+        })}
+      </div>
+
+      {error && (
+        <p role="alert" className="rounded-2xl bg-rani/20 p-4 text-sm font-semibold text-ink">
+          {error}
+        </p>
+      )}
+
+      {ready && signedIn && pickedCount > 0 && origin && (
+        <section className="space-y-3 rounded-[26px] bg-violet-2 p-6">
+          <h2 className="font-display text-2xl font-bold tracking-[-0.02em]">Bring your people</h2>
+          <p className="text-sm leading-relaxed text-muted">
+            Challenge one friend, or{" "}
+            <Link href="/me" className="font-semibold text-ink underline underline-offset-4">
+              start a league
+            </Link>{" "}
+            for the whole group.
+          </p>
+          <ShareButtons
+            url={`${origin}/vs/${user!.id}`}
+            text="Tera andaaza vs mera. Dekhte hain kaun sahi nikalta hai."
+            kind="challenge"
+          />
+        </section>
+      )}
+
+      {ready && pickedCount > 0 && !signedIn && reveal.length === 0 && (
+        <>
+          <div className="h-60" aria-hidden />
+          <section className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[34rem] space-y-3 rounded-t-[28px] bg-marigold px-6 pb-6 pt-5 text-violet shadow-[0_-12px_40px_rgba(20,8,50,0.45)]">
+            <h2 className="font-display text-[1.45rem] font-extrabold leading-tight tracking-[-0.02em]">
+              Your {pickedCount === 1 ? "pick is" : "picks are"} kaccha.
+            </h2>
+            <p className="text-sm font-medium leading-snug">
+              Sign in to make {pickedCount === 1 ? "it" : "them"} pakka: counted, on the leaderboard, with a saboot to
+              show off.
+            </p>
+            <label className="flex items-center gap-3 text-sm font-semibold">
+              <input
+                type="checkbox"
+                checked={adult}
+                onChange={(e) => setAdult(e.target.checked)}
+                className="h-5 w-5 accent-violet"
+              />
+              <span>
+                I&apos;m 18 or older and agree to the{" "}
+                <Link href="/terms" className="underline">
+                  terms
+                </Link>
+              </span>
+            </label>
+            <button onClick={lockIn} className="w-full rounded-full bg-violet px-5 py-3.5 font-display text-lg font-bold text-ink">
+              Make it pakka with Google
+            </button>
+          </section>
+        </>
+      )}
+
+      {reveal.length > 0 && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Your results"
+          className="fixed inset-0 z-40 flex items-end justify-center bg-[#140a33]/80 p-4 sm:items-center"
+        >
+          <div
+            className={`w-full max-w-[30rem] space-y-5 rounded-[30px] p-6 ${
+              revealAllWrong ? "bg-violet-3 text-ink" : "bg-rani text-white"
+            }`}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <p className="font-display text-[2.8rem] font-extrabold leading-[0.92] tracking-[-0.04em]">
+                {revealAllRight ? "Sahi nikla." : revealAllWrong ? "Galat nikla." : "Results aa gaye."}
+              </p>
+              <span
+                className={`stamp mt-1 shrink-0 rounded-lg border-[3px] px-2.5 py-0.5 font-display text-xl font-extrabold ${
+                  revealPoints >= 0 ? "border-marigold text-marigold" : "border-white/60 text-white/80"
+                }`}
+              >
+                {revealPoints >= 0 ? `+${revealPoints}` : revealPoints}
+              </span>
+            </div>
+
+            <ul className="space-y-2">
+              {reveal.map((r) => (
+                <li key={r.pick_id} className="flex items-center gap-3 rounded-[16px] bg-black/15 px-4 py-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-xs font-semibold opacity-80">{r.event_title}</span>
+                    <span className="block font-display text-lg font-bold">
+                      {r.option_label}
+                      {r.doubled && <span className="ml-2 text-sm text-marigold">x2</span>}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right font-display text-lg font-extrabold">
+                    {r.is_correct ? `+${r.points ?? 0}` : r.points ? r.points : "Galat"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            {signedIn && stats && stats.streak > 0 && (
+              <p className="flex items-center gap-2 font-semibold">
+                <span className="text-marigold">
+                  <Flame />
+                </span>
+                {stats.streak} correct {stats.streak === 1 ? "call" : "calls"} in a row
+                {stats.streak >= stats.best_streak && stats.streak > 1 ? ". Your best yet." : "."}
+              </p>
+            )}
+
+            {!signedIn ? (
+              <div className="space-y-3 rounded-[20px] bg-marigold p-4 text-violet">
+                <p className="text-sm font-semibold leading-snug">
+                  These points are kaccha. Sign in to bank them and get on the leaderboard.
+                </p>
+                <label className="flex items-center gap-3 text-sm font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={adult}
+                    onChange={(e) => setAdult(e.target.checked)}
+                    className="h-5 w-5 accent-violet"
+                  />
+                  <span>I&apos;m 18 or older and agree to the terms</span>
+                </label>
+                <button
+                  onClick={() => {
+                    if (adult) writeSeen(reveal.map((r) => r.pick_id));
+                    void lockIn();
+                  }}
+                  className="w-full rounded-full bg-violet px-5 py-3 font-display text-lg font-bold text-ink"
+                >
+                  Bank my points with Google
+                </button>
+              </div>
+            ) : (
+              bestReveal && (
+                <Link
+                  href={`/p/${bestReveal.pick_id}`}
+                  onClick={closeReveal}
+                  className="block rounded-full bg-white px-5 py-3.5 text-center font-display text-lg font-bold text-rani"
+                >
+                  Show off your saboot
+                </Link>
+              )
+            )}
+
+            <button onClick={closeReveal} className="w-full rounded-full py-2 text-sm font-bold opacity-85">
+              {unpicked > 0 ? `Next: ${unpicked} left to pick` : "Continue"}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -5,6 +5,7 @@ export type GameOption = { id: string; label: string; sort: number };
 
 export type GameEvent = {
   id: string;
+  season_id: string;
   title: string;
   kind: string;
   lock_at: string;
@@ -14,7 +15,7 @@ export type GameEvent = {
   winners: string[];
 };
 
-export type Season = { id: string; name: string; slug: string; status: string };
+export type Season = { id: string; name: string; slug: string; status: string; show_name?: string };
 
 export function isLocked(e: Pick<GameEvent, "lock_at" | "status">): boolean {
   return e.status !== "open" || new Date(e.lock_at).getTime() <= Date.now();

@@ -17,6 +17,7 @@ type PickRow = {
   event_status: "open" | "settled" | "void";
   is_correct: boolean | null;
   points: number | null;
+  doubled: boolean;
 };
 type LeagueRow = { league_id: string; name: string; invite_code: string; members: number };
 
@@ -42,11 +43,13 @@ export default async function MePage() {
   }
 
   await ensureProfile(supabase, user);
-  const [{ data: profile }, { data: pickData }, { data: leagueData }] = await Promise.all([
+  const [{ data: profile }, { data: pickData }, { data: leagueData }, { data: statData }] = await Promise.all([
     supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
     supabase.rpc("get_my_picks"),
     supabase.rpc("get_my_leagues"),
+    supabase.rpc("get_my_stats"),
   ]);
+  const st = (statData as { streak: number; best_streak: number }[] | null)?.[0];
   const picks = (pickData ?? []) as PickRow[];
   const leagues = (leagueData ?? []) as LeagueRow[];
   const points = picks.reduce((a, p) => a + (p.points ?? 0), 0);
@@ -66,7 +69,7 @@ export default async function MePage() {
           {[
             { value: points, label: "points" },
             { value: `${correct}/${settled.length}`, label: "called right" },
-            { value: picks.length, label: "picks made" },
+            { value: `${Number(st?.streak ?? 0)}`, label: `in a row, best ${Number(st?.best_streak ?? 0)}` },
           ].map((s) => (
             <div key={s.label} className="rounded-[18px] bg-violet-2 px-4 py-3">
               <p className="font-display text-2xl font-extrabold">{s.value}</p>
@@ -123,14 +126,17 @@ export default async function MePage() {
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm text-muted">{p.event_title}</span>
-                    <span className="block font-display text-lg font-bold">{p.option_label}</span>
+                    <span className="block font-display text-lg font-bold">
+                      {p.option_label}
+                      {p.doubled && <span className="ml-2 text-sm text-marigold">x2</span>}
+                    </span>
                   </span>
                   <span className="shrink-0 text-right text-sm font-semibold">
                     {p.event_status === "settled" ? (
                       p.is_correct ? (
                         <span className="text-marigold">+{p.points ?? 0}</span>
                       ) : (
-                        <span className="text-muted">Missed</span>
+                        <span className="text-muted">{p.points ? p.points : "Missed"}</span>
                       )
                     ) : p.event_status === "void" ? (
                       <span className="text-muted">Cancelled</span>

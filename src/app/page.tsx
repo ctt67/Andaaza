@@ -1,5 +1,5 @@
-import PicksBoard from "@/components/PicksBoard";
-import { getEvents, getLiveSeason } from "@/lib/game";
+import Feed from "@/components/Feed";
+import { getEvents, getLiveSeasons } from "@/lib/game";
 import { ensureProfile } from "@/lib/profile";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -11,9 +11,9 @@ export default async function Home() {
     data: { user },
   } = await supabase.auth.getUser();
   await ensureProfile(supabase, user);
-  const season = await getLiveSeason(supabase);
 
-  if (!season) {
+  const seasons = await getLiveSeasons(supabase);
+  if (!seasons.length) {
     return (
       <div className="space-y-4 pt-6">
         <h1 className="font-display text-[2.9rem] font-extrabold leading-[0.92] tracking-[-0.035em]">
@@ -26,6 +26,12 @@ export default async function Home() {
     );
   }
 
-  const events = await getEvents(supabase, season.id);
-  return <PicksBoard events={events} seasonName={season.name} />;
+  const [events, { data: profile }] = await Promise.all([
+    getEvents(supabase, seasons.map((s) => s.id)),
+    user && !user.is_anonymous
+      ? supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+
+  return <Feed events={events} seasons={seasons} displayName={profile?.display_name ?? null} />;
 }

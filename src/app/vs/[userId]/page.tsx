@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import PicksBoard from "@/components/PicksBoard";
-import { getEvents, getLiveSeason } from "@/lib/game";
+import Feed from "@/components/Feed";
+import { getEvents, getLiveSeasons } from "@/lib/game";
 import { ensureProfile } from "@/lib/profile";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -35,10 +35,10 @@ export default async function ChallengePage({ params }: Params) {
     data: { user },
   } = await supabase.auth.getUser();
   await ensureProfile(supabase, user);
-  const season = await getLiveSeason(supabase);
-  if (!season) {
+  const seasons = await getLiveSeasons(supabase);
+  if (!seasons.length) {
     return <p className="text-muted">No season is live right now. Check back soon.</p>;
   }
-  const events = await getEvents(supabase, season.id);
-  return <PicksBoard events={events} seasonName={season.name} challenger={challenger} />;
+  const events = await getEvents(supabase, seasons.map((s) => s.id));
+  return <Feed events={events} seasons={seasons} challenger={challenger} />;
 }
