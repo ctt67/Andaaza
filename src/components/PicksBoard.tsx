@@ -172,7 +172,7 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
         const othersFor = (optId: string) =>
           Math.max(0, (counts[optId] ?? 0) - (mineCounted && myPick?.option_id === optId ? 1 : 0));
         const enough = othersTotal >= MIN_SAMPLE;
-        const showSplit = (!!myPick || locked) && enough;
+        const showSplit = (!!myPick || locked) && othersTotal > 0;
 
         return (
           <section key={event.id} className="rounded-3xl bg-white/5 p-4 ring-1 ring-white/10">
@@ -223,7 +223,14 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
                     {winner && (
                       <span className="relative text-xs font-bold uppercase">Result</span>
                     )}
-                    {showSplit && <span className="relative text-sm font-bold">{pct}%</span>}
+                    {showSplit && (
+                      <span className="relative text-right text-sm font-bold leading-tight">
+                        {pct}%
+                        <span className="block text-[11px] font-semibold opacity-70">
+                          {othersFor(opt.id)} {othersFor(opt.id) === 1 ? "fan" : "fans"}
+                        </span>
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -251,15 +258,12 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
                 ) : (
                   <>
                     You&apos;re one of the first <strong>{total}</strong>{" "}
-                    {total === 1 ? "fan" : "fans"} to call this.
+                    {total === 1 ? "fan" : "fans"} to call this
+                    {othersTotal > 0 &&
+                      `, and ${othersFor(myPick.option_id)} of the other ${othersTotal} picked the same`}
+                    .
                   </>
                 )}
-              </p>
-            )}
-
-            {!myPick && locked && total > 0 && !enough && (
-              <p className="mt-3 text-sm text-white/60">
-                {total} signed-in {total === 1 ? "fan" : "fans"} picked this one.
               </p>
             )}
 
