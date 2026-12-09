@@ -1,4 +1,4 @@
--- Tukka: initial schema
+-- Andaaza: initial schema
 -- Run this whole file once in Supabase: Dashboard > SQL Editor > New query > paste > Run.
 
 -- ---------------------------------------------------------------------------
