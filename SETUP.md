@@ -5,7 +5,7 @@ About 20 to 30 minutes. A laptop is easier than a phone for steps 1 to 3.
 ## 1. Supabase
 
 1. Create a new project (not the Careviews one). Pick the Mumbai region if offered.
-2. Open **SQL Editor > New query**, paste all of `supabase/migrations/0001_init.sql`, and click **Run**. It should finish with "Success".
+2. Open **SQL Editor > New query**, paste all of `supabase/migrations/0001_init.sql`, and click **Run**. Then do the same with `0002_grants.sql`. Both should finish with "Success".
 3. Go to **Authentication > Sign In / Providers** (the name varies slightly):
    - Turn on **Allow anonymous sign-ins**. This lets people pick before signing in.
    - Turn on **Allow manual linking**. This lets an anonymous player attach Google and keep their picks.
