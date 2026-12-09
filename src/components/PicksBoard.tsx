@@ -149,6 +149,13 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
         </p>
       </header>
 
+      {ready && !signedIn && (
+        <div className="rounded-2xl border border-dashed border-white/30 p-3 text-xs text-white/70">
+          You&apos;re playing as a guest. You can pick and see what fans think, but guest picks
+          aren&apos;t counted. Sign in with Google to lock your picks in.
+        </div>
+      )}
+
       {challenger && (
         <div className="rounded-2xl border border-[var(--accent)]/50 bg-[var(--accent)]/10 p-4 text-sm">
           <strong>{challenger.name}</strong> challenged you. Make your picks to see theirs.
@@ -200,9 +207,11 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
                     disabled={locked || busy === event.id}
                     onClick={() => pick(event, opt.id)}
                     className={`relative flex items-center gap-3 overflow-hidden rounded-2xl px-3 py-3 text-left transition ${
-                      selected
+                      selected && signedIn
                         ? "bg-[var(--accent)] text-black"
-                        : "bg-black/40 hover:bg-black/60 disabled:hover:bg-black/40"
+                        : selected
+                          ? "border-2 border-dashed border-[var(--accent)] bg-[var(--accent)]/15"
+                          : "bg-black/40 hover:bg-black/60 disabled:hover:bg-black/40"
                     } ${winner ? "ring-2 ring-[var(--accent-2)]" : ""}`}
                   >
                     {showSplit && (
@@ -219,7 +228,14 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
                     >
                       {initials(opt.label)}
                     </span>
-                    <span className="relative flex-1 font-semibold">{opt.label}</span>
+                    <span className="relative flex-1 font-semibold">
+                      {opt.label}
+                      {selected && !signedIn && (
+                        <span className="ml-2 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+                          Not counted
+                        </span>
+                      )}
+                    </span>
                     {winner && (
                       <span className="relative text-xs font-bold uppercase">Result</span>
                     )}
@@ -242,7 +258,7 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
 
             {myPick && !signedIn && (
               <p className="mt-3 text-sm text-white/80">
-                Saved on this phone. Your pick counts in the crowd once you sign in.
+                Guest pick, not counted yet. Sign in to lock it in and get your receipt.
               </p>
             )}
 
@@ -295,10 +311,12 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
         <>
           <div className="h-56" aria-hidden />
           <section className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-xl space-y-3 rounded-t-3xl bg-[var(--accent-2)] p-5 text-black shadow-2xl">
-            <h2 className="text-lg font-black">Lock it in. Get your receipt.</h2>
+            <h2 className="text-lg font-black">
+              Your {pickedCount === 1 ? "pick isn't" : "picks aren't"} counted yet.
+            </h2>
             <p className="text-xs">
-              Right now your picks only live on this phone. Sign in to keep them, get a
-              timestamped receipt and join the leaderboard.
+              Sign in to lock {pickedCount === 1 ? "it" : "them"} in, get a timestamped receipt and
+              join the leaderboard. Takes one tap.
             </p>
             <label className="flex items-center gap-2 text-sm">
               <input
@@ -318,7 +336,7 @@ export default function PicksBoard({ events, seasonName, challenger }: Props) {
               onClick={lockIn}
               className="w-full rounded-full bg-black px-5 py-3 font-bold text-white"
             >
-              Continue with Google
+              Lock in with Google
             </button>
           </section>
         </>
