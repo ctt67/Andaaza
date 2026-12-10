@@ -69,6 +69,11 @@ const ACTION_NAMES: Record<string, string> = {
   league_join: "Joined a league",
   hero_tap: "Tapped a name in the hero",
   army_tap: "Tapped the fan army",
+  signin_inapp: "Sign-in tap in an app browser",
+  inapp_open: "Tapped Open in Chrome",
+  inapp_copy: "Copied link for browser",
+  picks_imported: "Picks carried into browser",
+  name_change: "Changed their name",
 };
 
 const FEED_NAMES: Record<string, string> = {
@@ -85,6 +90,11 @@ const FEED_NAMES: Record<string, string> = {
   league_join: "Joined a league",
   hero_tap: "Tapped",
   army_tap: "Tapped army",
+  signin_inapp: "Hit app-browser sign-in block",
+  inapp_open: "Opened in Chrome",
+  inapp_copy: "Copied link for browser",
+  picks_imported: "Carried picks over",
+  name_change: "Changed name",
 };
 
 const n = (v: number | null | undefined) => Number(v ?? 0);

@@ -6,7 +6,7 @@ import type { User } from "@supabase/supabase-js";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { MIN_SAMPLE, formatIST, initials, isLocked, type GameEvent, type Season } from "@/lib/types";
 import ShareButtons from "@/components/ShareButtons";
-import { reminderUrl, signInWithGoogle, track } from "@/lib/client-actions";
+import { IMPORT_KEY, reminderUrl, signInWithGoogle, track } from "@/lib/client-actions";
 
 type Props = {
   events: GameEvent[];
@@ -45,6 +45,27 @@ function isYesNo(e: GameEvent): boolean {
   if (e.kind === "yesno") return true;
   const labels = e.options.map((o) => o.label.trim().toLowerCase());
   return labels.length === 2 && labels.includes("haan") && labels.includes("nahi");
+}
+
+// Guest picks carried over from an app's built-in browser (see InAppSheet): ?import=event.option~event.option
+function takeImport(): [string, string][] {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get("import");
+    if (raw) {
+      localStorage.setItem(IMPORT_KEY, raw);
+      params.delete("import");
+      const q = params.toString();
+      window.history.replaceState(null, "", `${window.location.pathname}${q ? `?${q}` : ""}${window.location.hash}`);
+    }
+    const stored = localStorage.getItem(IMPORT_KEY) ?? "";
+    return stored
+      .split("~")
+      .map((pair) => pair.split(".") as [string, string])
+      .filter((pair) => pair.length === 2 && pair[0].length === 36 && pair[1].length === 36);
+  } catch {
+    return [];
+  }
 }
 
 function readSeen(): Set<string> {
@@ -137,9 +158,42 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
   useEffect(() => {
     setOrigin(window.location.origin);
     (async () => {
-      const {
+      let {
         data: { user: current },
       } = await supabase.auth.getUser();
+
+      const pending = takeImport();
+      if (pending.length) {
+        const open = new Map(events.filter((e) => !isLocked(e)).map((e) => [e.id, new Set(e.options.map((o) => o.id))]));
+        const valid = pending.filter(([ev, opt]) => open.get(ev)?.has(opt));
+        try {
+          if (valid.length && !current) {
+            const { data } = await supabase.auth.signInAnonymously();
+            current = data.user;
+          }
+          if (valid.length && current) {
+            const { data: have } = await supabase
+              .from("picks")
+              .select("event_id")
+              .in("event_id", valid.map(([ev]) => ev));
+            const taken = new Set(((have ?? []) as { event_id: string }[]).map((r) => r.event_id));
+            const rows = valid
+              .filter(([ev]) => !taken.has(ev))
+              .map(([ev, opt]) => ({ user_id: current!.id, event_id: ev, option_id: opt }));
+            if (rows.length) {
+              await supabase.from("picks").upsert(rows, { onConflict: "user_id,event_id" });
+              track("picks_imported", { n: rows.length });
+            }
+          }
+        } catch (e) {
+          console.warn("Couldn't carry picks over", e);
+        }
+        try {
+          localStorage.removeItem(IMPORT_KEY);
+        } catch {
+          // Storage blocked.
+        }
+      }
       setUser(current);
       if (current) {
         const [{ data: pickData }, { data: settledData }] = await Promise.all([
@@ -168,7 +222,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
       await Promise.all([loadCrowd(), loadChallenger()]);
       setReady(true);
     })();
-  }, [supabase, eventIds, loadCrowd, loadChallenger, loadStats]);
+  }, [supabase, events, eventIds, loadCrowd, loadChallenger, loadStats]);
 
   async function pick(event: GameEvent, optionId: string) {
     if (isLocked(event) || busy) return;

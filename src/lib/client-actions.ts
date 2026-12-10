@@ -77,9 +77,30 @@ export function track(name: string, props: Record<string, string | number | bool
     });
 }
 
+// Google refuses sign-in inside apps' built-in browsers (Instagram, Facebook, Snapchat and other webviews).
+// Chrome Custom Tabs and Safari views opened by apps like Reddit are real browsers and are not caught here.
+export function inAppBrowser(): "android" | "ios" | null {
+  if (typeof navigator === "undefined") return null;
+  const ua = navigator.userAgent;
+  const known = /Instagram|FBAN|FBAV|FB_IAB|FBIOS|Snapchat|Line\/|MicroMessenger|LinkedInApp|Twitter for|musical_ly|Bytedance/i;
+  const ios = /iPhone|iPad|iPod/i.test(ua);
+  if (ios) return known.test(ua) || !/Safari\//.test(ua) ? "ios" : null;
+  if (/Android/i.test(ua)) return known.test(ua) || /; wv\)/.test(ua) ? "android" : null;
+  return null;
+}
+
+export const IN_APP_EVENT = "andaaza:inapp";
+export const IMPORT_KEY = "andaaza_import";
+
 // Sign in with Google, keeping a guest's picks by linking the account when possible.
 export async function signInWithGoogle(user: User | null, nextPath: string) {
   const supabase = supabaseBrowser();
+  const inApp = inAppBrowser();
+  if (inApp) {
+    track("signin_inapp", { os: inApp, from: nextPath });
+    window.dispatchEvent(new CustomEvent(IN_APP_EVENT));
+    return;
+  }
   const redirectTo = `${window.location.origin}/auth/callback?adult=1&next=${encodeURIComponent(nextPath)}`;
   track("signin_click", { from: nextPath, guest: !!user?.is_anonymous });
   if (user?.is_anonymous) {

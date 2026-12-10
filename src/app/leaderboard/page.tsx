@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getLiveSeason } from "@/lib/game";
 import { ensureProfile } from "@/lib/profile";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -31,6 +32,11 @@ export default async function LeaderboardPage() {
         <p className="max-w-[36ch] leading-snug text-muted">
           50 points for every correct call, plus up to 50 more when few fans saw it coming.
         </p>
+        {auth.user && !auth.user.is_anonymous && (
+          <Link href="/me" className="inline-block text-sm font-semibold text-muted underline underline-offset-4 hover:text-ink">
+            Change the name you show up as
+          </Link>
+        )}
       </header>
 
       {rows.length === 0 ? (

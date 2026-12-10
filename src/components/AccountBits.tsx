@@ -181,3 +181,84 @@ export function LeagueActions({
     </button>
   );
 }
+
+// Change the name shown on the leaderboard, saboot cards and leagues.
+export function EditName({ current }: { current: string }) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(current);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    const v = name.trim().replace(/\s+/g, " ");
+    if (v.length < 2 || v.length > 24) {
+      setError("Names need 2 to 24 characters.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const { error: rpcError } = await supabaseBrowser().rpc("set_display_name", { p_name: v });
+    setBusy(false);
+    if (rpcError) {
+      setError(
+        rpcError.message.includes("set_display_name")
+          ? "Name changes aren't switched on yet. Try again in a bit."
+          : rpcError.message,
+      );
+      return;
+    }
+    track("name_change");
+    setEditing(false);
+    router.refresh();
+  }
+
+  if (!editing) {
+    return (
+      <button
+        onClick={() => {
+          setName(current);
+          setEditing(true);
+        }}
+        className="text-sm font-semibold text-muted underline underline-offset-4 hover:text-ink"
+      >
+        Change name
+      </button>
+    );
+  }
+
+  return (
+    <form onSubmit={save} className="space-y-2">
+      <label className="block space-y-1.5">
+        <span className="text-sm font-semibold text-muted">Name on the leaderboard and your saboot</span>
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={24}
+          autoFocus
+          className="w-full rounded-2xl bg-violet-2 px-4 py-3 font-display text-lg font-bold text-ink outline-none ring-2 ring-transparent focus:ring-marigold"
+        />
+      </label>
+      {error && <p className="text-sm font-semibold text-[#ff7cc0]">{error}</p>}
+      <div className="flex gap-2">
+        <button
+          disabled={busy}
+          className="rounded-full bg-marigold px-5 py-2.5 font-display font-bold text-violet disabled:opacity-60"
+        >
+          {busy ? "Saving" : "Save name"}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setEditing(false);
+            setError(null);
+          }}
+          className="rounded-full px-4 py-2.5 text-sm font-semibold text-muted hover:text-ink"
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}

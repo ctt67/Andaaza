@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CreateLeague, SignInCard, SignOutButton } from "@/components/AccountBits";
+import { CreateLeague, EditName, SignInCard, SignOutButton } from "@/components/AccountBits";
 import { ensureProfile } from "@/lib/profile";
 import { supabaseServer } from "@/lib/supabase/server";
 import { formatIST } from "@/lib/types";
@@ -60,11 +60,12 @@ export default async function MePage() {
     <div className="space-y-10">
       <header className="space-y-5">
         <div className="flex items-start justify-between gap-4">
-          <h1 className="font-display text-[2.9rem] font-extrabold leading-[0.92] tracking-[-0.035em]">
+          <h1 className="min-w-0 break-words font-display text-[2.9rem] font-extrabold leading-[0.92] tracking-[-0.035em]">
             {profile?.display_name ?? "Mera andaaza"}
           </h1>
           <SignOutButton />
         </div>
+        <EditName current={profile?.display_name ?? ""} />
         <div className="grid grid-cols-3 gap-2">
           {[
             { value: points, label: "points" },
