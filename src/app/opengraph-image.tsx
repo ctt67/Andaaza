@@ -1,10 +1,14 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/env";
+import { getEvents, getLiveSeasons } from "@/lib/game";
 
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export const alt = "Andaaza: Tera andaaza kya hai?";
+export const revalidate = 600;
 
 async function font(file: string): Promise<Buffer | null> {
   try {
@@ -14,14 +18,34 @@ async function font(file: string): Promise<Buffer | null> {
   }
 }
 
+// The live show and who is still in, pulled from the database. Falls back to the brand line.
+async function liveShow(): Promise<{ name: string; house: string[] } | null> {
+  try {
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+    const seasons = await getLiveSeasons(supabase);
+    if (!seasons[0]) return null;
+    const events = (await getEvents(supabase, seasons[0].id)).filter(
+      (e) => e.status === "open" && new Date(e.lock_at).getTime() > Date.now(),
+    );
+    const houseEvent =
+      events.find((e) => e.kind === "winner") ??
+      [...events].sort((a, b) => b.options.length - a.options.length)[0];
+    return { name: seasons[0].name, house: houseEvent?.options.map((o) => o.label) ?? [] };
+  } catch {
+    return null;
+  }
+}
+
 // The preview shown when the home page link is shared.
 export default async function Image() {
-  const [display, body] = await Promise.all([font("bricolage-800.woff"), font("figtree-700.woff")]);
-  const plates = [
-    { label: "Kanika", pct: "38%", w: 380, on: true },
-    { label: "Scout", pct: "27%", w: 270, on: false },
-    { label: "Gullu", pct: "19%", w: 190, on: false },
-  ];
+  const [display, body, show] = await Promise.all([
+    font("bricolage-800.woff"),
+    font("figtree-700.woff"),
+    liveShow(),
+  ]);
+  const headline = show?.name ?? "Tera andaaza kya hai?";
+  const shown = (show?.house ?? []).slice(0, 4);
+  const more = (show?.house.length ?? 0) - shown.length;
 
   return new ImageResponse(
     (
@@ -36,75 +60,59 @@ export default async function Image() {
           fontFamily: "Figtree",
         }}
       >
-        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: 560 }}>
-          <span style={{ display: "flex", fontFamily: "Bricolage", fontSize: 52, fontWeight: 800, letterSpacing: -1 }}>
+        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: 600 }}>
+          <span style={{ display: "flex", fontFamily: "Bricolage", fontSize: 48, fontWeight: 800, letterSpacing: -1 }}>
             Andaaza<span style={{ color: "#FFB627" }}>.</span>
           </span>
-          <span
-            style={{
-              fontFamily: "Bricolage",
-              fontSize: 104,
-              fontWeight: 800,
-              lineHeight: 0.92,
-              letterSpacing: -4,
-            }}
-          >
-            Tera andaaza kya hai?
-          </span>
-          <span style={{ fontSize: 30, fontWeight: 700, color: "#CFC2E8" }}>
-            Reality TV predictions with your friends. Free, no betting.
-          </span>
-        </div>
-        <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 18, marginLeft: 40, flex: 1 }}>
-          {plates.map((p) => (
-            <div
-              key={p.label}
+          <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+            <span
               style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                position: "relative",
-                height: 96,
-                borderRadius: 26,
-                padding: "0 28px",
-                background: p.on ? "#E5007D" : "#33206E",
-                overflow: "hidden",
+                fontFamily: "Bricolage",
+                fontSize: show ? 118 : 104,
+                fontWeight: 800,
+                lineHeight: 0.9,
+                letterSpacing: -5,
               }}
             >
-              <div
-                style={{
-                  position: "absolute",
-                  left: 0,
-                  top: 0,
-                  bottom: 0,
-                  width: p.w,
-                  background: p.on ? "rgba(0,0,0,0.15)" : "rgba(255,255,255,0.07)",
-                }}
-              />
-              <span style={{ fontFamily: "Bricolage", fontSize: 40, fontWeight: 800 }}>{p.label}</span>
-              <span style={{ display: "flex", alignItems: "center", gap: 18 }}>
-                {p.on && (
-                  <span
-                    style={{
-                      display: "flex",
-                      transform: "rotate(-8deg)",
-                      border: "4px solid #FFB627",
-                      color: "#FFB627",
-                      borderRadius: 10,
-                      padding: "0 12px",
-                      fontFamily: "Bricolage",
-                      fontSize: 30,
-                      fontWeight: 800,
-                    }}
-                  >
-                    Pakka
-                  </span>
-                )}
-                <span style={{ fontFamily: "Bricolage", fontSize: 36, fontWeight: 800 }}>{p.pct}</span>
+              {headline}
+            </span>
+            {show && (
+              <span style={{ fontFamily: "Bricolage", fontSize: 46, fontWeight: 800, color: "#FFB627", letterSpacing: -1 }}>
+                Kaun jeetega, kaun bahar?
               </span>
-            </div>
-          ))}
+            )}
+          </div>
+          <span style={{ fontSize: 28, fontWeight: 700, color: "#CFC2E8" }}>
+            Free predictions with your friends. No money, no betting.
+          </span>
         </div>
+        {shown.length > 0 && (
+          <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 16, marginLeft: 40, flex: 1 }}>
+            {shown.map((label) => (
+              <div
+                key={label}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  height: 88,
+                  borderRadius: 24,
+                  padding: "0 28px",
+                  background: "#33206E",
+                  fontFamily: "Bricolage",
+                  fontSize: 38,
+                  fontWeight: 800,
+                }}
+              >
+                {label}
+              </div>
+            ))}
+            {more > 0 && (
+              <span style={{ display: "flex", fontSize: 28, fontWeight: 700, color: "#CFC2E8", paddingLeft: 28 }}>
+                +{more} more in the house
+              </span>
+            )}
+          </div>
+        )}
       </div>
     ),
     {

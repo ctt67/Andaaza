@@ -253,12 +253,68 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
   const revealAllWrong = reveal.length > 0 && reveal.every((r) => !r.is_correct);
   const bestReveal = reveal.find((r) => r.is_correct);
 
+  // Hero: the show with the next lock (or the selected tab), its finale and who is still in.
+  const openSorted = events.filter((e) => !isLocked(e)).sort((a, b) => a.lock_at.localeCompare(b.lock_at));
+  const featured = (tab !== "all" && seasonById[tab]) || seasonById[openSorted[0]?.season_id ?? ""] || seasons[0];
+  const featuredOpen = openSorted.filter((e) => e.season_id === featured?.id);
+  const finale = featuredOpen.find((e) => e.kind === "winner");
+  const finaleSoon = !!finale && new Date(finale.lock_at).getTime() - now < 8 * 24 * 3600 * 1000;
+  const houseEvent =
+    finale ??
+    [...featuredOpen].filter((e) => !isYesNo(e)).sort((a, b) => b.options.length - a.options.length)[0];
+  const house = houseEvent ? houseEvent.options.map((o) => o.label) : [];
+
   return (
     <div className="space-y-7">
-      <header className="space-y-4">
-        <h1 className="font-display text-[2.35rem] font-extrabold leading-[0.95] tracking-[-0.035em]">
-          {signedIn && displayName ? `Kya scene hai, ${displayName}?` : "Tera andaaza kya hai?"}
-        </h1>
+      {challenger && (
+        <p className="rounded-[22px] bg-rani px-5 py-4 font-display text-lg font-bold leading-snug text-white">
+          {challenger.name} challenged you. Make your picks to see theirs.
+        </p>
+      )}
+
+      {featured && (
+        <section className="space-y-4 pt-1" aria-label={featured.name}>
+          {finale && (
+            <span className="inline-flex items-center gap-2 rounded-full bg-marigold px-3.5 py-1.5 text-sm font-extrabold text-violet">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-rani motion-reduce:animate-none" aria-hidden />
+              {finaleSoon ? `Finale week: ${timeLeft(finale.lock_at, now)} to go` : `Finale in ${timeLeft(finale.lock_at, now)}`}
+            </span>
+          )}
+          <h1 className="font-display text-[3.7rem] font-extrabold leading-[0.86] tracking-[-0.045em] sm:text-[4.6rem]">
+            {featured.name}
+          </h1>
+          <p className="max-w-[22ch] font-display text-[1.45rem] font-bold leading-[1.1] tracking-[-0.015em] text-muted">
+            Kaun jeetega, kaun bahar? Tera andaaza kya hai?
+          </p>
+          {house.length > 0 && houseEvent && (
+            <div className="space-y-2.5">
+              <p className="text-sm font-bold text-muted">{house.length} still in the house</p>
+              <ul className="flex flex-wrap gap-1.5">
+                {house.map((name) => (
+                  <li key={name}>
+                    <a
+                      href={`#e-${houseEvent.id}`}
+                      className="inline-flex rounded-full bg-violet-2 px-3 py-1.5 font-display text-sm font-bold hover:bg-violet-3"
+                    >
+                      {name}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
+
+      <header className="space-y-3">
+        {signedIn && displayName && (
+          <p className="font-display text-xl font-bold">Kya scene hai, {displayName}?</p>
+        )}
+        {!featured && (
+          <h1 className="font-display text-[2.35rem] font-extrabold leading-[0.95] tracking-[-0.035em]">
+            Tera andaaza kya hai?
+          </h1>
+        )}
         <div className="flex flex-wrap gap-2 text-sm font-bold">
           {signedIn && stats && (
             <>
@@ -310,12 +366,6 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
         </div>
       )}
 
-      {challenger && (
-        <p className="rounded-[22px] bg-rani px-5 py-4 font-display text-lg font-bold leading-snug text-white">
-          {challenger.name} challenged you. Make your picks to see theirs.
-        </p>
-      )}
-
       {visible.length === 0 && (
         <p className="rounded-[26px] bg-violet-2 p-8 text-center text-muted">
           No picks are open right now. The next one goes up before the next eviction.
@@ -349,7 +399,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
                   : `Ends in ${timeLeft(event.lock_at, now)}`;
 
           return (
-            <article key={event.id} className="space-y-4 rounded-[26px] bg-violet-2 p-4 pb-5">
+            <article key={event.id} id={`e-${event.id}`} className="scroll-mt-6 space-y-4 rounded-[26px] bg-violet-2 p-4 pb-5">
               <div className="flex items-center justify-between gap-3 px-1 text-xs font-bold">
                 <span className="text-muted">{season?.show_name ?? season?.name}</span>
                 <span className={urgent ? "text-[#ff7cc0]" : "text-muted"}>{timer}</span>

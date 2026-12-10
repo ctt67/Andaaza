@@ -1,9 +1,26 @@
+import type { Metadata } from "next";
 import Feed from "@/components/Feed";
+import { BRAND } from "@/lib/brand";
 import { getEvents, getLiveSeasons } from "@/lib/game";
 import { ensureProfile } from "@/lib/profile";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
+
+// Name the live show in the page title and link previews, since that is what fans search for.
+export async function generateMetadata(): Promise<Metadata> {
+  const seasons = await getLiveSeasons(await supabaseServer());
+  const name = seasons[0]?.name;
+  if (!name) return {};
+  const title = `${name} predictions: kaun jeetega, kaun bahar? | ${BRAND.name}`;
+  const description = `Free ${name} prediction game. Call the eviction, Ticket to Finale and the winner before it airs, then share your saboot. No money, no betting.`;
+  return {
+    title: { absolute: title },
+    description,
+    openGraph: { title, description },
+    twitter: { title, description },
+  };
+}
 
 export default async function Home() {
   const supabase = await supabaseServer();
