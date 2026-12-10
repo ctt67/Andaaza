@@ -68,6 +68,7 @@ const ACTION_NAMES: Record<string, string> = {
   league_create: "Created a league",
   league_join: "Joined a league",
   hero_tap: "Tapped a name in the hero",
+  army_tap: "Tapped the fan army",
 };
 
 const FEED_NAMES: Record<string, string> = {
@@ -83,6 +84,7 @@ const FEED_NAMES: Record<string, string> = {
   league_create: "Created a league",
   league_join: "Joined a league",
   hero_tap: "Tapped",
+  army_tap: "Tapped army",
 };
 
 const n = (v: number | null | undefined) => Number(v ?? 0);

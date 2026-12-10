@@ -19,7 +19,7 @@ async function font(file: string): Promise<Buffer | null> {
 }
 
 // The live show and who is still in, pulled from the database. Falls back to the brand line.
-async function liveShow(): Promise<{ name: string; house: string[] } | null> {
+async function liveShow(): Promise<{ name: string; house: string[]; counts: number[] } | null> {
   try {
     const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
     const seasons = await getLiveSeasons(supabase);
@@ -30,7 +30,16 @@ async function liveShow(): Promise<{ name: string; house: string[] } | null> {
     const houseEvent =
       events.find((e) => e.kind === "winner") ??
       [...events].sort((a, b) => b.options.length - a.options.length)[0];
-    return { name: seasons[0].name, house: houseEvent?.options.map((o) => o.label) ?? [] };
+    if (!houseEvent) return { name: seasons[0].name, house: [], counts: [] };
+    // Fan army: signed-in backers per housemate, biggest first.
+    const { data } = await supabase.rpc("get_crowd", { p_event_ids: [houseEvent.id] });
+    const byOption = new Map(
+      ((data ?? []) as { option_id: string; picks: number }[]).map((r) => [r.option_id, Number(r.picks)]),
+    );
+    const ranked = houseEvent.options
+      .map((o) => ({ label: o.label, n: byOption.get(o.id) ?? 0 }))
+      .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
+    return { name: seasons[0].name, house: ranked.map((r) => r.label), counts: ranked.map((r) => r.n) };
   } catch {
     return null;
   }
@@ -45,6 +54,8 @@ export default async function Image() {
   ]);
   const headline = show?.name ?? "Tera andaaza kya hai?";
   const shown = (show?.house ?? []).slice(0, 4);
+  const counts = show?.counts ?? [];
+  const showCounts = counts.some((c) => c > 0);
   const more = (show?.house.length ?? 0) - shown.length;
 
   return new ImageResponse(
@@ -88,12 +99,18 @@ export default async function Image() {
         </div>
         {shown.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 16, marginLeft: 40, flex: 1 }}>
-            {shown.map((label) => (
+            {showCounts && (
+              <span style={{ display: "flex", fontSize: 28, fontWeight: 700, color: "#CFC2E8", paddingLeft: 28 }}>
+                Kiski army sabse badi?
+              </span>
+            )}
+            {shown.map((label, i) => (
               <div
                 key={label}
                 style={{
                   display: "flex",
                   alignItems: "center",
+                  justifyContent: "space-between",
                   height: 88,
                   borderRadius: 24,
                   padding: "0 28px",
@@ -103,7 +120,8 @@ export default async function Image() {
                   fontWeight: 800,
                 }}
               >
-                {label}
+                <span>{label}</span>
+                {showCounts && <span style={{ color: "#FFB627" }}>{counts[i]}</span>}
               </div>
             ))}
             {more > 0 && (

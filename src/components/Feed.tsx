@@ -87,6 +87,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
   const [origin, setOrigin] = useState("");
   const [changed, setChanged] = useState<string | null>(null);
   const [tab, setTab] = useState<string>("all");
+  const [allArmy, setAllArmy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   const eventIds = useMemo(() => events.map((e) => e.id), [events]);
@@ -111,6 +112,13 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
     }
     setCrowd(map);
   }, [supabase, eventIds]);
+
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") void loadCrowd();
+    }, 60000);
+    return () => clearInterval(t);
+  }, [loadCrowd]);
 
   const loadChallenger = useCallback(async () => {
     if (!challenger || !eventIds.length) return;
@@ -264,6 +272,19 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
     [...featuredOpen].filter((e) => !isYesNo(e)).sort((a, b) => b.options.length - a.options.length)[0];
   const house = houseEvent ? houseEvent.options.map((o) => o.label) : [];
 
+  // Fan army: signed-in backers per housemate on the winner pick, biggest first.
+  const armyCounts = finale ? (crowd[finale.id] ?? {}) : {};
+  const army = finale
+    ? finale.options
+        .map((o) => ({ id: o.id, label: o.label, n: armyCounts[o.id] ?? 0 }))
+        .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label))
+    : [];
+  const armyTop = Math.max(0, ...army.map((a) => a.n));
+  const armyTotal = army.reduce((t, a) => t + a.n, 0);
+  const myWinner = finale ? mine[finale.id]?.option_id : undefined;
+  const myWinnerLabel = army.find((a) => a.id === myWinner)?.label;
+  const myWinnerCount = army.find((a) => a.id === myWinner)?.n ?? 0;
+
   return (
     <div className="space-y-7">
       {challenger && (
@@ -286,7 +307,84 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
           <p className="max-w-[22ch] font-display text-[1.45rem] font-bold leading-[1.1] tracking-[-0.015em] text-muted">
             Kaun jeetega, kaun bahar? Tera andaaza kya hai?
           </p>
-          {house.length > 0 && houseEvent && (
+          {finale && (
+            <div className="space-y-3 rounded-[26px] bg-violet-2 p-4 pb-5">
+              <div className="space-y-1 px-1">
+                <h2 className="font-display text-[1.4rem] font-extrabold leading-tight tracking-[-0.02em]">
+                  Kiski army sabse badi?
+                </h2>
+                <p className="text-sm leading-snug text-muted">
+                  Signed-in fans backing each housemate to win. Kaccha picks don&apos;t count.
+                </p>
+              </div>
+              <ol className="space-y-1.5">
+                {(allArmy ? army : army.slice(0, 4)).map((a, i) => {
+                  const yours = myWinner === a.id;
+                  const counted = yours && signedIn;
+                  return (
+                    <li key={a.id}>
+                      <a
+                        href={`#e-${finale.id}`}
+                        onClick={() => track("army_tap", { name: a.label })}
+                        className={`relative flex items-center gap-3 overflow-hidden rounded-[16px] px-3.5 py-2.5 ${
+                          counted
+                            ? "bg-rani text-white"
+                            : yours
+                              ? "bg-violet-3 outline-2 outline-dashed outline-rani -outline-offset-2"
+                              : "bg-violet-3/70 hover:bg-violet-3"
+                        }`}
+                      >
+                        <span
+                          aria-hidden
+                          className={`absolute inset-y-0 left-0 transition-[width] duration-700 ease-out ${
+                            counted ? "bg-black/15" : "bg-white/[0.08]"
+                          }`}
+                          style={{ width: `${armyTop ? (100 * a.n) / armyTop : 0}%` }}
+                        />
+                        <span className="relative w-5 text-sm font-bold tabular-nums opacity-70">{i + 1}</span>
+                        <span className="relative flex-1 truncate font-display text-[1.05rem] font-bold">
+                          {a.label}
+                          {yours && (
+                            <span className="ml-2 text-xs font-extrabold opacity-90">
+                              {counted ? "your army" : "kaccha"}
+                            </span>
+                          )}
+                        </span>
+                        <span className="relative font-display text-[1.05rem] font-extrabold tabular-nums">{a.n}</span>
+                      </a>
+                    </li>
+                  );
+                })}
+              </ol>
+              {army.length > 4 && (
+                <button
+                  onClick={() => setAllArmy((v) => !v)}
+                  className="px-1 text-sm font-bold text-muted underline underline-offset-4 hover:text-ink"
+                >
+                  {allArmy ? "Show top 4" : `Show all ${army.length}`}
+                </button>
+              )}
+              {armyTotal === 0 && (
+                <p className="px-1 text-sm text-muted">No one has backed anyone yet. Pehla fan tu ban.</p>
+              )}
+              {myWinnerLabel && signedIn && origin && (
+                <div className="space-y-2 px-1 pt-1">
+                  <p className="text-sm font-semibold">Rally the {myWinnerLabel} army</p>
+                  <ShareButtons
+                    url={`${origin}/`}
+                    text={`${myWinnerLabel} army: ${myWinnerCount}. ${featured.name} kaun jeetega? Apna andaaza lagao`}
+                    kind="army"
+                  />
+                </div>
+              )}
+              {myWinnerLabel && !signedIn && (
+                <p className="px-1 text-sm font-semibold text-marigold">
+                  Your {myWinnerLabel} pick is kaccha, so it isn&apos;t counted. Sign in below to add it to the army.
+                </p>
+              )}
+            </div>
+          )}
+          {!finale && house.length > 0 && houseEvent && (
             <div className="space-y-2.5">
               <p className="text-sm font-bold text-muted">{house.length} still in the house</p>
               <ul className="flex flex-wrap gap-1.5">
@@ -630,8 +728,8 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
               Your {pickedCount === 1 ? "pick is" : "picks are"} kaccha.
             </h2>
             <p className="text-sm font-medium leading-snug">
-              Sign in to make {pickedCount === 1 ? "it" : "them"} pakka: counted, on the leaderboard, with a saboot to
-              show off.
+              Sign in to make {pickedCount === 1 ? "it" : "them"} pakka: counted
+              {myWinnerLabel ? ` in the ${myWinnerLabel} army` : ""}, on the leaderboard, with a saboot to show off.
             </p>
             <label className="flex items-center gap-3 text-sm font-semibold">
               <input

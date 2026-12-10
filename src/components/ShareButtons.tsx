@@ -10,7 +10,7 @@ export default function ShareButtons({
 }: {
   url: string;
   text: string;
-  kind: "saboot" | "challenge" | "league";
+  kind: "saboot" | "challenge" | "league" | "army";
 }) {
   const [copied, setCopied] = useState(false);
   const [canShare, setCanShare] = useState(false);
