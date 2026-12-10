@@ -23,8 +23,11 @@ export default function PrivacyPage() {
       </p>
       <h2 className="pt-2 font-display text-xl font-bold text-ink">What we use it for</h2>
       <p>
-        Running the game: saving picks, scoring them and showing leaderboards. We also count
-        visits to understand how the site is used. We don&apos;t sell your data.
+        Running the game: saving picks, scoring them and showing leaderboards. We also record
+        which pages are visited, which buttons are tapped (like share or sign in) and which site
+        sent you here, using a random ID stored in your browser. This tells us how the site is
+        used; it isn&apos;t linked to your name and isn&apos;t shared with advertisers. We don&apos;t sell
+        your data.
       </p>
       <h2 className="pt-2 font-display text-xl font-bold text-ink">Where it&apos;s stored</h2>
       <p>Data is stored with our hosting and database providers.</p>

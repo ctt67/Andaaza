@@ -19,12 +19,22 @@ export default function ShareButtons({
     setCanShare(typeof navigator !== "undefined" && typeof navigator.share === "function");
   }, []);
 
-  const whatsapp = `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`;
+  // Tag each link with how it was shared, so visits from it show up in the admin insights.
+  const tagged = (channel: string) => {
+    try {
+      const u = new URL(url);
+      u.searchParams.set("s", channel);
+      return u.toString();
+    } catch {
+      return url;
+    }
+  };
+  const whatsapp = `https://wa.me/?text=${encodeURIComponent(`${text} ${tagged("wa")}`)}`;
 
   async function nativeShare() {
     track("share", { kind, channel: "native" });
     try {
-      await navigator.share({ text, url });
+      await navigator.share({ text, url: tagged("native") });
     } catch {
       // Share sheet closed.
     }
@@ -33,7 +43,7 @@ export default function ShareButtons({
   async function copy() {
     track("share", { kind, channel: "copy" });
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(tagged("copy"));
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {

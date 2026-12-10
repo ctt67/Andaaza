@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { currentAdmin, supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 import { formatIST, isLocked } from "@/lib/types";
 import AdminSignIn from "./SignIn";
@@ -115,7 +116,12 @@ export default async function AdminPage({
       )}
 
       <section className="space-y-3 rounded-3xl bg-white/5 p-5">
-        <h2 className="text-lg font-bold">How the test is going</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-bold">How the test is going</h2>
+          <Link href="/admin/insights" className={`${btn} bg-[#ffb627] text-black`}>
+            Full insights
+          </Link>
+        </div>
         {stats && (
           <div className="grid grid-cols-2 gap-2 text-sm">
             {[
@@ -149,7 +155,7 @@ export default async function AdminPage({
           </ul>
         )}
         <p className="text-xs text-white/50">
-          share counts include all share buttons; open Vercel Analytics for visits and where people came from.
+          Visitors, sources, the funnel and shares are on the Full insights page.
         </p>
       </section>
 

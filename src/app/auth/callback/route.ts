@@ -31,5 +31,8 @@ export async function GET(request: Request) {
 
   await ensureProfile(supabase, user, adult);
 
-  return NextResponse.redirect(new URL(safeNext, url.origin));
+  // The page counts this as a finished sign-in for the admin insights, then removes the flag.
+  const target = new URL(safeNext, url.origin);
+  target.searchParams.set("signed_in", "1");
+  return NextResponse.redirect(target);
 }

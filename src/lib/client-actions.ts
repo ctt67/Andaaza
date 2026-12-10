@@ -3,10 +3,75 @@
 import type { User } from "@supabase/supabase-js";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
-// Fire-and-forget usage event, stored in our own database for the admin stats.
+const VID_KEY = "andaaza_vid";
+const SRC_KEY = "andaaza_src";
+
+function store(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+// A random id per browser, so the admin insights can count unique visitors before anyone signs in.
+export function visitorId(): string {
+  const ls = store();
+  let id = ls?.getItem(VID_KEY) ?? "";
+  if (!id) {
+    id = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+    ls?.setItem(VID_KEY, id);
+  }
+  return id;
+}
+
+const REFERRERS: [RegExp, string][] = [
+  [/reddit\./, "reddit"],
+  [/instagram\./, "instagram"],
+  [/(^|\.)(t\.co|x\.com|twitter\.com)$/, "x"],
+  [/whatsapp\./, "whatsapp"],
+  [/(facebook|fb)\./, "facebook"],
+  [/youtube\.|youtu\.be/, "youtube"],
+  [/google\./, "google"],
+  [/bing\.|duckduckgo\./, "search"],
+  [/telegram\.|t\.me/, "telegram"],
+];
+
+// Where this visit came from: our share links (?s=wa), any ?s= or utm_source tag, or the referring site.
+export function visitSource(): string {
+  const params = new URLSearchParams(window.location.search);
+  const s = (params.get("s") ?? params.get("utm_source") ?? "").toLowerCase().slice(0, 30);
+  if (s) return ["wa", "native", "copy"].includes(s) ? `share_${s}` : s;
+  try {
+    const host = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, "") : "";
+    if (!host || host === window.location.hostname) return "direct";
+    return REFERRERS.find(([re]) => re.test(host))?.[1] ?? host.slice(0, 30);
+  } catch {
+    return "direct";
+  }
+}
+
+// The source of this browser's first visit. Every later action is credited to it.
+export function firstSource(): string {
+  const ls = store();
+  let src = ls?.getItem(SRC_KEY) ?? "";
+  if (!src) {
+    src = visitSource();
+    ls?.setItem(SRC_KEY, src);
+  }
+  return src;
+}
+
+// Fire-and-forget usage event, stored in our own database for the admin insights.
 export function track(name: string, props: Record<string, string | number | boolean> = {}) {
+  let extra: Record<string, string> = {};
+  try {
+    extra = { vid: visitorId(), src: firstSource() };
+  } catch {
+    // Storage blocked: still record the event.
+  }
   void supabaseBrowser()
-    .rpc("track", { p_name: name, p_props: props })
+    .rpc("track", { p_name: name, p_props: { ...props, ...extra } })
     .then(({ error }: { error: { message: string } | null }) => {
       if (error) console.warn("track failed", error.message);
     });

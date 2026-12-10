@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Analytics } from "@vercel/analytics/next";
 import Link from "next/link";
+import Tracker from "@/components/Tracker";
 import "./globals.css";
 import { BRAND } from "@/lib/brand";
 import { siteUrl } from "@/lib/env";
@@ -68,6 +69,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             </p>
           </footer>
         </div>
+        <Tracker />
         <Analytics />
       </body>
     </html>

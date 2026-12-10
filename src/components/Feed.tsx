@@ -294,6 +294,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
                   <li key={name}>
                     <a
                       href={`#e-${houseEvent.id}`}
+                      onClick={() => track("hero_tap", { name })}
                       className="inline-flex rounded-full bg-violet-2 px-3 py-1.5 font-display text-sm font-bold hover:bg-violet-3"
                     >
                       {name}
