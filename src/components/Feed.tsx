@@ -364,6 +364,12 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
                   {allArmy ? "Show top 4" : `Show all ${army.length}`}
                 </button>
               )}
+              <Link
+                href={`/${featured.slug}`}
+                className="block px-1 text-sm font-bold text-muted underline underline-offset-4 hover:text-ink"
+              >
+                Full {featured.name} prediction page
+              </Link>
               {armyTotal === 0 && (
                 <p className="px-1 text-sm text-muted">No one has backed anyone yet. Pehla fan tu ban.</p>
               )}
