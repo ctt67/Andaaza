@@ -361,6 +361,9 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
           <p className="max-w-[22ch] font-display text-[1.45rem] font-bold leading-[1.1] tracking-[-0.015em] text-muted">
             Kaun jeetega, kaun bahar? Tera andaaza kya hai?
           </p>
+          <p className="text-xs font-semibold text-muted/80">
+            Fan predictions. Not the official show, channel or vote.
+          </p>
           {finale && (
             <div className="space-y-3 rounded-[26px] bg-violet-2 p-4 pb-5">
               <div className="space-y-1 px-1">

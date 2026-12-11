@@ -11,8 +11,8 @@ About 20 to 30 minutes. A laptop is easier than a phone for steps 1 to 3.
    - Turn on **Allow manual linking**. This lets an anonymous player attach Google and keep their picks.
    - Turn on the **Google** provider (step 2 below gives you the keys it asks for).
 4. Go to **Authentication > URL Configuration**:
-   - Site URL: your live address, e.g. `https://andaaza.vercel.app`
-   - Redirect URLs: add `https://andaaza.vercel.app/auth/callback` and `http://localhost:3000/auth/callback`
+   - Site URL: your live address, e.g. `https://andaaza.in`
+   - Redirect URLs: add `https://andaaza.in/** (and keep your vercel.app address while switching)` and `http://localhost:3000/auth/callback`
 5. From **Project Settings > API**, keep these three handy (don't share them): Project URL, anon or publishable key, service role or secret key.
 
 ## 2. Google sign-in
