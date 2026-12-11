@@ -775,7 +775,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
                   <span>Locks {formatIST(event.lock_at)}</span>
                   {origin && (
                     <a
-                      href={reminderUrl(event.title, event.lock_at, origin)}
+                      href={reminderUrl(event.title, event.lock_at, season ? `${origin}/play/${season.slug}` : origin)}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() => track("remind", { event: event.id })}
@@ -839,6 +839,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
                 </Link>
               </span>
             </label>
+            {error && <p className="text-sm font-bold text-rani">{error}</p>}
             <button onClick={lockIn} className="w-full rounded-full bg-violet px-5 py-3.5 font-display text-lg font-bold text-ink">
               {t.sheetButton}
             </button>
@@ -912,6 +913,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
                   />
                   <span>I&apos;m 18 or older and agree to the terms</span>
                 </label>
+                {error && <p className="text-sm font-bold text-rani">{error}</p>}
                 <button
                   onClick={() => {
                     if (adult) writeSeen(reveal.map((r) => r.pick_id));

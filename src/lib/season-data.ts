@@ -48,7 +48,9 @@ export const loadSeason = cache(async (slug: string): Promise<SeasonData | null>
 
   // Housemates: anyone named in a non yes/no question. "In the house" = an option on the winner pick.
   const names = new Map<string, string>();
-  for (const e of byLock) if (!isYesNo(e)) for (const o of e.options) names.set(slugify(o.label), o.label);
+  // Only questions whose options are people in the house (not teams, gangs or Haan/Nahi).
+  const PEOPLE = new Set(["winner", "runner_up", "eviction", "ticket_to_finale", "captain"]);
+  for (const e of byLock) if (PEOPLE.has(e.kind) && !isYesNo(e)) for (const o of e.options) names.set(slugify(o.label), o.label);
   const inHouse = new Set((winnerEvent?.options ?? []).map((o) => slugify(o.label)));
   const counts = winnerEvent ? (crowd[winnerEvent.id] ?? {}) : {};
   const armyTotal = winnerEvent ? total(crowd, winnerEvent.id) : 0;
