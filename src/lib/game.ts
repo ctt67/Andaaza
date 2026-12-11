@@ -57,14 +57,15 @@ export async function getEvents(supabase: SupabaseClient, seasonId: string | str
 export async function getLiveSeasons(supabase: SupabaseClient): Promise<Season[]> {
   const { data } = await supabase
     .from("seasons")
-    .select("id,name,slug,status,shows(name)")
+    .select("id,name,slug,status,shows(name,language)")
     .eq("status", "live")
     .order("created_at", { ascending: true }); // oldest first: the flagship season leads
-  return ((data ?? []) as unknown as (Season & { shows: { name: string } | null })[]).map((s) => ({
+  return ((data ?? []) as unknown as (Season & { shows: { name: string; language: string | null } | null })[]).map((s) => ({
     id: s.id,
     name: s.name,
     slug: s.slug,
     status: s.status,
     show_name: s.shows?.name,
+    language: s.shows?.language ?? undefined,
   }));
 }

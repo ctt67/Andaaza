@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { copy, langFor } from "@/lib/copy";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ShareButtons from "@/components/ShareButtons";
@@ -14,7 +15,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id } = await params;
   const r = await getReceipt(id);
   if (!r) return { title: "Saboot not found" };
-  const title = `${r.display_name} ne pehle hi bol diya tha: ${r.option_label}`;
+  const title = `${copy(langFor({ name: r.season_name })).receiptLead(r.display_name)}: ${r.option_label}`;
   return { title, description: `${r.event_title}, ${r.season_name}`, openGraph: { title } };
 }
 
@@ -25,18 +26,19 @@ export default async function SabootPage({ params }: Params) {
 
   const url = `${siteUrl()}/p/${r.pick_id}`;
   const settled = r.event_status === "settled";
-  const stampText = settled ? (r.is_correct ? "Sahi nikla" : "Galat") : "Pakka";
+  const t = copy(langFor({ name: r.season_name }));
+  const stampText = settled ? (r.is_correct ? t.receiptRight : t.receiptWrong) : t.stampSaved;
 
   return (
     <div className="space-y-8">
       <article className="relative overflow-hidden rounded-[28px] bg-ink px-6 pb-7 pt-6 text-violet">
         <div className="flex items-baseline justify-between">
-          <p className="font-display text-xl font-extrabold tracking-[-0.02em]">Saboot</p>
+          <p className="font-display text-xl font-extrabold tracking-[-0.02em]">{t.proof}</p>
           <p className="text-sm font-semibold opacity-70">{formatIST(r.picked_at)} IST</p>
         </div>
 
         <p className="mt-8 font-semibold">
-          {r.display_name} ne pehle hi bol diya tha
+          {t.receiptLead(r.display_name)}
           {r.doubled && <span className="ml-2 rounded-md bg-marigold px-2 py-0.5 text-sm font-bold">Double down</span>}
         </p>
         <p className="mt-1 font-display text-[3.1rem] font-extrabold leading-[0.95] tracking-[-0.04em]">
@@ -72,14 +74,14 @@ export default async function SabootPage({ params }: Params) {
 
       <div className="space-y-3">
         <p className="text-sm text-muted">Show everyone you called it first.</p>
-        <ShareButtons url={url} text={`Maine pehle hi bol diya tha: ${r.option_label}. Saboot dekh lo.`} kind="saboot" />
+        <ShareButtons url={url} text={t.receiptShare(r.option_label)} kind="saboot" />
       </div>
 
       <Link
         href="/"
         className="block rounded-full bg-rani px-5 py-4 text-center font-display text-lg font-bold text-white"
       >
-        Lagao apna andaaza
+        {t.receiptCta}
       </Link>
     </div>
   );

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { User } from "@supabase/supabase-js";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { copy, langFor } from "@/lib/copy";
 import { MIN_SAMPLE, formatIST, initials, isLocked, type GameEvent, type Season } from "@/lib/types";
 import ShareButtons from "@/components/ShareButtons";
 import { IMPORT_KEY, reminderUrl, signInWithGoogle, track } from "@/lib/client-actions";
@@ -356,6 +357,8 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
   const myWinner = finale ? mine[finale.id]?.option_id : undefined;
   const myWinnerLabel = army.find((a) => a.id === myWinner)?.label;
   const myWinnerCount = army.find((a) => a.id === myWinner)?.n ?? 0;
+  // Hinglish for Hindi shows, English for Telugu, Tamil and the rest (follows the selected tab).
+  const t = copy(langFor(featured));
 
   return (
     <div className="space-y-7">
@@ -377,7 +380,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
             {featured.name}
           </h1>
           <p className="max-w-[22ch] font-display text-[1.45rem] font-bold leading-[1.1] tracking-[-0.015em] text-muted">
-            Kaun jeetega, kaun bahar? Tera andaaza kya hai?
+            {t.tagline}
           </p>
           <p className="text-xs font-semibold text-muted/80">
             Fan predictions. Not the official show, channel or vote.
@@ -386,10 +389,10 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
             <div className="space-y-3 rounded-[26px] bg-violet-2 p-4 pb-5">
               <div className="space-y-1 px-1">
                 <h2 className="font-display text-[1.4rem] font-extrabold leading-tight tracking-[-0.02em]">
-                  Kiski army sabse badi?
+                  {t.armyTitle}
                 </h2>
                 <p className="text-sm leading-snug text-muted">
-                  Signed-in fans backing each housemate to win. Kaccha picks don&apos;t count.
+                  {t.armyNote}
                 </p>
               </div>
               <ol className="space-y-1.5">
@@ -421,7 +424,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
                           {a.label}
                           {yours && (
                             <span className="ml-2 text-xs font-extrabold opacity-90">
-                              {counted ? "your army" : "kaccha"}
+                              {counted ? t.armyYours : t.armyGuest}
                             </span>
                           )}
                         </span>
@@ -453,14 +456,14 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
                   <p className="text-sm font-semibold">Rally the {myWinnerLabel} army</p>
                   <ShareButtons
                     url={`${origin}/`}
-                    text={`${myWinnerLabel} army: ${myWinnerCount}. ${featured.name} kaun jeetega? Apna andaaza lagao`}
+                    text={t.armyShare(myWinnerLabel ?? "", myWinnerCount, featured.name)}
                     kind="army"
                   />
                 </div>
               )}
               {myWinnerLabel && !signedIn && (
                 <p className="px-1 text-sm font-semibold text-marigold">
-                  Your {myWinnerLabel} pick is kaccha, so it isn&apos;t counted. Sign in below to add it to the army.
+                  {t.armyKaccha(myWinnerLabel ?? "")}
                 </p>
               )}
             </div>
@@ -488,11 +491,11 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
 
       <header className="space-y-3">
         {signedIn && displayName && (
-          <p className="font-display text-xl font-bold">Kya scene hai, {displayName}?</p>
+          <p className="font-display text-xl font-bold">{t.greet(displayName)}</p>
         )}
         {!featured && (
           <h1 className="font-display text-[2.35rem] font-extrabold leading-[0.95] tracking-[-0.035em]">
-            Tera andaaza kya hai?
+            {t.taglineShort}
           </h1>
         )}
         <div className="flex flex-wrap gap-2 text-sm font-bold">
@@ -520,8 +523,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
         </div>
         {!signedIn && ready && (
           <p className="text-sm leading-relaxed text-muted">
-            Pick before it locks. Call an upset most fans missed and you score big. Guest picks stay{" "}
-            <strong className="text-ink">kaccha</strong> until you sign in.
+            {t.intro}
           </p>
         )}
       </header>
@@ -566,6 +568,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
           const showSplit = (!!myPick || locked) && othersTotal > 0;
           const yesNo = isYesNo(event);
           const season = seasonById[event.season_id];
+          const tc = copy(langFor(season));
           const msLeft = new Date(event.lock_at).getTime() - now;
           const urgent = !locked && msLeft < 24 * 3600 * 1000;
 
@@ -612,7 +615,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
                         pakka ? "border-marigold text-marigold" : "border-rani text-rani"
                       }`}
                     >
-                      {pakka ? (myPick?.doubled ? "Pakka x2" : "Pakka") : "Kaccha"}
+                      {pakka ? (myPick?.doubled ? tc.stampSavedX2 : tc.stampSaved) : tc.stampGuest}
                     </span>
                   );
                   const fill = showSplit && (
@@ -698,7 +701,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
               <div className="space-y-2.5 px-1 text-sm leading-relaxed text-muted">
                 {changed === event.id && <p className="font-semibold text-marigold">Pick changed</p>}
 
-                {myPick && !signedIn && <p>Kaccha pick. Sign in to make it count and get your saboot.</p>}
+                {myPick && !signedIn && <p>{tc.guestPickNote}</p>}
 
                 {myPick && signedIn && (
                   <p>
@@ -749,7 +752,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
                       href={`/p/${myPick.id}`}
                       className="rounded-full border border-white/20 px-3.5 py-2 text-sm font-semibold text-ink hover:border-white/50"
                     >
-                      Saboot
+                      {tc.proof}
                     </Link>
                   )}
                 </div>
@@ -798,7 +801,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
           </p>
           <ShareButtons
             url={`${origin}/vs/${user!.id}`}
-            text="Tera andaaza vs mera. Dekhte hain kaun sahi nikalta hai."
+            text={t.challenge}
             kind="challenge"
           />
         </section>
@@ -809,11 +812,10 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
           <div className="h-60" aria-hidden />
           <section className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[34rem] space-y-3 rounded-t-[28px] bg-marigold px-6 pb-6 pt-5 text-violet shadow-[0_-12px_40px_rgba(20,8,50,0.45)]">
             <h2 className="font-display text-[1.45rem] font-extrabold leading-tight tracking-[-0.02em]">
-              Your {pickedCount === 1 ? "pick is" : "picks are"} kaccha.
+              {t.sheetTitle(pickedCount !== 1)}
             </h2>
             <p className="text-sm font-medium leading-snug">
-              Sign in to make {pickedCount === 1 ? "it" : "them"} pakka: counted
-              {myWinnerLabel ? ` in the ${myWinnerLabel} army` : ""}, on the leaderboard, with a saboot to show off.
+              {t.sheetBody(pickedCount !== 1, myWinnerLabel)}
             </p>
             <label className="flex items-center gap-3 text-sm font-semibold">
               <input
@@ -830,7 +832,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
               </span>
             </label>
             <button onClick={lockIn} className="w-full rounded-full bg-violet px-5 py-3.5 font-display text-lg font-bold text-ink">
-              Make it pakka with Google
+              {t.sheetButton}
             </button>
           </section>
         </>
@@ -891,7 +893,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
             {!signedIn ? (
               <div className="space-y-3 rounded-[20px] bg-marigold p-4 text-violet">
                 <p className="text-sm font-semibold leading-snug">
-                  These points are kaccha. Sign in to bank them and get on the leaderboard.
+                  {t.revealGuest}
                 </p>
                 <label className="flex items-center gap-3 text-sm font-semibold">
                   <input
@@ -919,7 +921,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
                   onClick={closeReveal}
                   className="block rounded-full bg-white px-5 py-3.5 text-center font-display text-lg font-bold text-rani"
                 >
-                  Show off your saboot
+                  {t.revealProof}
                 </Link>
               )
             )}

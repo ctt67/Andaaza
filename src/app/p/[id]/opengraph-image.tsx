@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { copy, langFor } from "@/lib/copy";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { crowdLine, getReceipt, type Receipt } from "@/lib/receipt";
@@ -48,7 +49,8 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   ]);
   const label = r ? r.option_label : "Not found";
   const settled = r?.event_status === "settled";
-  const stamp = settled ? (r!.is_correct ? "Sahi nikla" : "Galat") : "Pakka";
+  const t = copy(langFor({ name: r?.season_name }));
+  const stamp = settled ? (r!.is_correct ? t.receiptRight : t.receiptWrong) : t.stampSaved;
   const stampColor = settled && !r!.is_correct ? "rgba(36,21,82,0.55)" : RANI;
 
   return new ImageResponse(
@@ -78,7 +80,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span style={{ fontFamily: "Bricolage", fontSize: 40, fontWeight: 800, letterSpacing: -1 }}>
-              Saboot
+              {t.proof}
             </span>
             <div
               style={{
@@ -99,7 +101,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
 
           <div style={{ display: "flex", flexDirection: "column", maxWidth: 860 }}>
             <span style={{ fontSize: 34, fontWeight: 700 }}>
-              {r ? `${r.display_name} ne pehle hi bol diya tha${r.doubled ? " (Double down)" : ""}` : "Prediction"}
+              {r ? `${t.receiptLead(r.display_name)}${r.doubled ? " (Double down)" : ""}` : "Prediction"}
             </span>
             <span
               style={{

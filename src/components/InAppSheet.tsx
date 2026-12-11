@@ -88,7 +88,7 @@ export default function InAppSheet() {
           <ol className="list-decimal space-y-1 pl-5 text-sm font-semibold">
             <li>Tap the ••• or share button at the top or bottom of this screen</li>
             <li>Choose &quot;Open in browser&quot; or &quot;Open in Safari&quot;</li>
-            <li>Tap &quot;Make it pakka&quot; again there</li>
+            <li>Tap the Google sign-in button again there</li>
           </ol>
         )}
         <button
