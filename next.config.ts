@@ -10,6 +10,10 @@ const nextConfig: NextConfig = {
     "/apple-icon": ["./assets/fonts/**"],
     "/**/*": ["./assets/fonts/**"],
   },
+  // Promo images are shared with partner pages, so let other sites load them.
+  async headers() {
+    return [{ source: "/promo/:path*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] }];
+  },
 };
 
 export default nextConfig;
