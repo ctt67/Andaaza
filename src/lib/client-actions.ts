@@ -5,6 +5,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 
 const VID_KEY = "andaaza_vid";
 const SRC_KEY = "andaaza_src";
+export const NOTRACK_KEY = "andaaza_notrack";
 
 function store(): Storage | null {
   try {
@@ -64,6 +65,8 @@ export function firstSource(): string {
 
 // Fire-and-forget usage event, stored in our own database for the admin insights.
 export function track(name: string, props: Record<string, string | number | boolean> = {}) {
+  // Browsers marked as ours (admin visits or ?notrack=1) are left out of the insights.
+  if (store()?.getItem(NOTRACK_KEY) === "1") return;
   let extra: Record<string, string> = {};
   try {
     extra = { vid: visitorId(), src: firstSource() };

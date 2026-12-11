@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { firstSource, track, visitSource } from "@/lib/client-actions";
+import { firstSource, NOTRACK_KEY, track, visitSource } from "@/lib/client-actions";
 
 // Records a page view on every route change, and "signin_done" when Google sends someone back.
 export default function Tracker() {
@@ -10,6 +10,14 @@ export default function Tracker() {
   const last = useRef<string | null>(null);
 
   useEffect(() => {
+    // Opening the admin, or any page with ?notrack=1, marks this browser as ours; ?notrack=0 undoes it.
+    try {
+      const flag = new URLSearchParams(window.location.search).get("notrack");
+      if (pathname?.startsWith("/admin") || flag === "1") localStorage.setItem(NOTRACK_KEY, "1");
+      if (flag === "0") localStorage.removeItem(NOTRACK_KEY);
+    } catch {
+      // Storage blocked.
+    }
     if (!pathname || pathname.startsWith("/admin") || last.current === pathname) return;
     const isFirst = last.current === null;
     last.current = pathname;
