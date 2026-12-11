@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Feed from "@/components/Feed";
 import { BRAND } from "@/lib/brand";
-import { getEvents, getLiveSeasons } from "@/lib/game";
+import { getEvents, getLiveSeasons, getPolls } from "@/lib/game";
+import { getCrowd } from "@/lib/seo";
 import { ensureProfile } from "@/lib/profile";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -35,12 +36,26 @@ export default async function PlayPage({ params }: Props) {
   const season = (await getLiveSeasons(supabase)).find((s) => s.slug === slug);
   if (!season) notFound();
 
-  const [events, { data: profile }] = await Promise.all([
+  const [events, polls, { data: profile }] = await Promise.all([
     getEvents(supabase, season.id),
+    getPolls(supabase, season.id),
     user && !user.is_anonymous
       ? supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
 
-  return <Feed events={events} seasons={[season]} displayName={profile?.display_name ?? null} />;
+  const crowd = await getCrowd(
+    supabase,
+    [...events, ...polls].map((e) => e.id),
+  );
+
+  return (
+    <Feed
+      events={events}
+      polls={polls}
+      seasons={[season]}
+      displayName={profile?.display_name ?? null}
+      initialCrowd={crowd}
+    />
+  );
 }

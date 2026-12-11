@@ -65,6 +65,7 @@ async function run() {
       .from("events")
       .select("title,lock_at,seasons!inner(slug,name,status)")
       .eq("status", "open")
+      .neq("kind", "poll")
       .eq("seasons.status", "live")
       .gt("lock_at", new Date().toISOString())
       .order("lock_at")

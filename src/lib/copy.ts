@@ -40,6 +40,11 @@ const HI = {
   receiptWrong: "Galat",
   receiptShare: (pick: string) => `Maine pehle hi bol diya tha: ${pick}. Saboot dekh lo.`,
   receiptCta: "Lagao apna andaaza",
+  pollTitle: "Aaj ka Andaaza",
+  pollNote: "Daily poll. No points, sirf dil ki baat.",
+  pollVoted: (n: number) => `${n} ${n === 1 ? "vote" : "votes"} so far. Naya sawaal kal.`,
+  pollYesterday: (label: string, pct: number, q: string) => `Kal ka result: ${pct}% ne kaha ${label} (${q})`,
+  pollShare: (q: string) => `${q} Mera vote ho gaya, tera?`,
 };
 
 const EN: typeof HI = {
@@ -71,6 +76,11 @@ const EN: typeof HI = {
   receiptWrong: "Missed",
   receiptShare: (pick: string) => `I called it first: ${pick}. Here's the proof.`,
   receiptCta: "Make your own call",
+  pollTitle: "Today's poll",
+  pollNote: "Daily poll. No points, just your opinion.",
+  pollVoted: (n: number) => `${n} ${n === 1 ? "vote" : "votes"} so far. New question tomorrow.`,
+  pollYesterday: (label: string, pct: number, q: string) => `Yesterday: ${pct}% said ${label} (${q})`,
+  pollShare: (q: string) => `${q} I voted, your turn.`,
 };
 
 export function copy(lang: Lang) {

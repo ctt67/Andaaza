@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { getCrowd } from "@/lib/seo";
 import Feed from "@/components/Feed";
 import { getEvents, getLiveSeasons } from "@/lib/game";
 import { ensureProfile } from "@/lib/profile";
@@ -40,5 +41,9 @@ export default async function ChallengePage({ params }: Params) {
     return <p className="text-muted">No season is live right now. Check back soon.</p>;
   }
   const events = await getEvents(supabase, seasons.map((s) => s.id));
-  return <Feed events={events} seasons={seasons} challenger={challenger} />;
+  const crowd = await getCrowd(
+    supabase,
+    events.map((e) => e.id),
+  );
+  return <Feed events={events} seasons={seasons} challenger={challenger} initialCrowd={crowd} />;
 }

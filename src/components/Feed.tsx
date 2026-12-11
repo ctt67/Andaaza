@@ -14,6 +14,10 @@ type Props = {
   seasons: Season[];
   displayName?: string | null;
   challenger?: { id: string; name: string } | null;
+  // "Aaj ka Andaaza": today's unscored poll per show, plus yesterday's for its result.
+  polls?: GameEvent[];
+  // Crowd counts fetched on the server, so the page never opens with empty fan counts.
+  initialCrowd?: Record<string, Record<string, number>>;
 };
 
 type MyPick = { id: string; option_id: string; doubled: boolean };
@@ -110,12 +114,12 @@ function Flame({ size = 16 }: { size?: number }) {
   );
 }
 
-export default function Feed({ events, seasons, displayName, challenger }: Props) {
+export default function Feed({ events, seasons, displayName, challenger, initialCrowd, polls = [] }: Props) {
   const supabase = supabaseBrowser();
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
   const [mine, setMine] = useState<Record<string, MyPick>>({});
-  const [crowd, setCrowd] = useState<CrowdMap>({});
+  const [crowd, setCrowd] = useState<CrowdMap>(initialCrowd ?? {});
   const [theirs, setTheirs] = useState<Record<string, string>>({});
   const [stats, setStats] = useState<Stats | null>(null);
   const [reveal, setReveal] = useState<Settled[]>([]);
@@ -128,7 +132,8 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
   const [allArmy, setAllArmy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
-  const eventIds = useMemo(() => events.map((e) => e.id), [events]);
+  const eventIds = useMemo(() => [...events, ...polls].map((e) => e.id), [events, polls]);
+  const pollIds = useMemo(() => new Set(polls.map((p) => p.id)), [polls]);
   const seasonById = useMemo(() => Object.fromEntries(seasons.map((s) => [s.id, s])), [seasons]);
   const signedIn = !!user && !user.is_anonymous;
 
@@ -266,7 +271,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
       if (pickError || !data) throw pickError ?? new Error("Pick not saved");
       const previous = mine[event.id]?.option_id;
       setMine((m) => ({ ...m, [event.id]: { id: data.id, option_id: data.option_id, doubled: data.doubled } }));
-      track("pick", { event: event.id, guest: !!current.is_anonymous, change: !!previous });
+      track(pollIds.has(event.id) ? "poll_vote" : "pick", { event: event.id, guest: !!current.is_anonymous, change: !!previous });
       if (previous && previous !== optionId) {
         setChanged(event.id);
         setTimeout(() => setChanged((c) => (c === event.id ? null : c)), 2000);
@@ -327,7 +332,11 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
       return order(a) === 0 ? ta - tb : tb - ta;
     });
 
-  const pickedCount = Object.keys(mine).length;
+  // Poll votes don't count as picks: they never score, so they shouldn't trigger "make it pakka".
+  const pickedCount = Object.keys(mine).filter((id) => !pollIds.has(id)).length;
+  const tabPolls = polls.filter((p) => tab === "all" || p.season_id === tab);
+  const todayPolls = tabPolls.filter((p) => !isLocked(p));
+  const pastPolls = tabPolls.filter((p) => isLocked(p));
   // Counts follow the selected show tab, so "6 left to pick" means picks in this show.
   const scoped = events.filter((e) => tab === "all" || e.season_id === tab);
   const openCount = scoped.filter((e) => !isLocked(e)).length;
@@ -554,6 +563,87 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
             ),
           )}
         </div>
+      )}
+
+      {(todayPolls.length > 0 || pastPolls.length > 0) && (
+        <section className="space-y-3" aria-label="Daily poll">
+          {todayPolls.map((poll) => {
+            const ps = seasonById[poll.season_id];
+            const pt = copy(langFor(ps));
+            const counts = crowd[poll.id] ?? {};
+            const total = Object.values(counts).reduce((a, b) => a + b, 0);
+            const voted = mine[poll.id]?.option_id;
+            const shares = wholeShares(poll.options.map((o) => counts[o.id] ?? 0));
+            return (
+              <article key={poll.id} className="space-y-3.5 rounded-[26px] border-2 border-marigold/70 bg-violet-2 p-4 pb-5">
+                <div className="flex items-center justify-between gap-3 px-1 text-xs font-bold">
+                  <span className="inline-flex items-center gap-1.5 text-marigold">
+                    <span className="h-2 w-2 rounded-full bg-marigold" aria-hidden />
+                    {pt.pollTitle}
+                    {seasons.length > 1 && tab === "all" && <span className="text-muted"> · {ps?.name}</span>}
+                  </span>
+                  <span suppressHydrationWarning className="text-muted">Ends in {timeLeft(poll.lock_at, now)}</span>
+                </div>
+                <h2 className="px-1 font-display text-[1.35rem] font-bold leading-[1.1] tracking-[-0.02em]">{poll.title}</h2>
+                <div className="grid grid-cols-2 gap-2">
+                  {poll.options.map((opt, i) => {
+                    const mineHere = voted === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        disabled={busy === poll.id}
+                        onClick={() => pick(poll, opt.id)}
+                        aria-pressed={mineHere}
+                        className={`relative overflow-hidden rounded-[16px] px-3 py-2.5 text-left text-[0.95rem] font-bold leading-tight transition-colors ${
+                          mineHere ? "bg-marigold text-violet" : "bg-violet-3/70 hover:bg-violet-3"
+                        }`}
+                      >
+                        {voted && (
+                          <span
+                            aria-hidden
+                            className={`absolute inset-y-0 left-0 transition-[width] duration-700 ease-out ${mineHere ? "bg-black/10" : "bg-white/[0.07]"}`}
+                            style={{ width: `${shares[i]}%` }}
+                          />
+                        )}
+                        <span className="relative flex items-baseline justify-between gap-2">
+                          <span className="min-w-0 truncate">{opt.label}</span>
+                          {voted && <span className="shrink-0 font-display font-extrabold">{shares[i]}%</span>}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted">
+                  <span>{voted ? pt.pollVoted(total) : pt.pollNote}</span>
+                  {voted && origin && ps && (
+                    <a
+                      href={`https://wa.me/?text=${encodeURIComponent(`${pt.pollShare(poll.title)} ${origin}/play/${ps.slug}?s=wa`)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => track("share", { kind: "poll", channel: "whatsapp" })}
+                      className="rounded-full bg-[#25D366] px-3.5 py-1.5 text-xs font-bold text-[#0a2e17]"
+                    >
+                      Ask friends on WhatsApp
+                    </a>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+          {pastPolls.map((poll) => {
+            const counts = crowd[poll.id] ?? {};
+            const rows = poll.options.map((o) => ({ label: o.label, n: counts[o.id] ?? 0 }));
+            const shares = wholeShares(rows.map((r) => r.n));
+            const top = rows.map((r, i) => ({ ...r, pct: shares[i] })).sort((a, b) => b.n - a.n)[0];
+            if (!top || top.n === 0) return null;
+            const pt = copy(langFor(seasonById[poll.season_id]));
+            return (
+              <p key={poll.id} className="px-1 text-sm text-muted">
+                {pt.pollYesterday(top.label, top.pct, poll.title)}
+              </p>
+            );
+          })}
+        </section>
       )}
 
       {visible.length === 0 && (
