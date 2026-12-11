@@ -100,7 +100,7 @@ export default async function EventPage({ params }: Props) {
         </p>
         {!locked && (
           <Link
-            href={`/#e-${event.id}`}
+            href={`/play/${season.slug}#e-${event.id}`}
             className="inline-flex rounded-full bg-rani px-5 py-3 font-display text-lg font-extrabold text-white hover:brightness-110"
           >
             Lock your pick

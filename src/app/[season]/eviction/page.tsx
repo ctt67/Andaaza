@@ -85,7 +85,7 @@ export default async function EvictionPage({ params }: Props) {
                 ? `Picks locked ${formatIST(e.lock_at)} IST. The result comes with the episode.`
                 : `Picks lock ${formatIST(e.lock_at)} IST, before the episode airs.${t ? ` ${t} signed-in ${t === 1 ? "fan has" : "fans have"} picked.` : ""} Updated ${updatedIST()} IST.`}
         </p>
-        {e && !locked && <Cta href={`/#e-${e.id}`}>Lock your eviction pick</Cta>}
+        {e && !locked && <Cta href={`/play/${slug}#e-${e.id}`}>Lock your eviction pick</Cta>}
       </header>
 
       {e && (

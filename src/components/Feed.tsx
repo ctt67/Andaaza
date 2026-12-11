@@ -206,7 +206,11 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
           console.warn("Couldn't carry picks over", e);
         }
         try {
-          localStorage.removeItem(IMPORT_KEY);
+          // Keep picks for other shows: their own pick page adds them when visited.
+          const mineHere = new Set(events.map((e) => e.id));
+          const left = pending.filter(([ev]) => !mineHere.has(ev)).map(([ev, opt]) => `${ev}.${opt}`);
+          if (left.length) localStorage.setItem(IMPORT_KEY, left.join("~"));
+          else localStorage.removeItem(IMPORT_KEY);
         } catch {
           // Storage blocked.
         }
@@ -458,7 +462,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
                 <div className="space-y-2 px-1 pt-1">
                   <p className="text-sm font-semibold">Rally the {myWinnerLabel} army</p>
                   <ShareButtons
-                    url={`${origin}/`}
+                    url={`${origin}/play/${featured.slug}`}
                     text={t.armyShare(myWinnerLabel ?? "", myWinnerCount, featured.name)}
                     kind="army"
                   />

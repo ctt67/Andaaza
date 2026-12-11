@@ -68,7 +68,7 @@ export default async function ContestantPage({ params }: Props) {
             ? `Still in the house.${c.rank ? ` #${c.rank} in the Andaaza fan count${d.armyTotal ? `, with ${c.backers} signed-in ${c.backers === 1 ? "fan" : "fans"} (${c.backersPct}%) backing ${c.name} to win` : ""}.` : ""}${nominated ? " Nominated for eviction this week." : ""}`
             : `Evicted from ${n}.`}
         </p>
-        {c.inHouse && d.winnerEvent && !isLocked(d.winnerEvent) && <Cta href={`/#e-${d.winnerEvent.id}`}>Back {c.name} to win</Cta>}
+        {c.inHouse && d.winnerEvent && !isLocked(d.winnerEvent) && <Cta href={`/play/${slug}#e-${d.winnerEvent.id}`}>Back {c.name} to win</Cta>}
       </header>
 
       {involved.length > 0 && (

@@ -131,7 +131,8 @@ export async function reloginWithGoogle() {
     console.warn("Couldn't save guest picks before sign-in", e);
   }
   track("signin_relogin", {});
-  const redirectTo = `${window.location.origin}/auth/callback?adult=1&next=${encodeURIComponent("/")}`;
+  const back = window.location.pathname.startsWith("/play/") ? window.location.pathname : "/play/bigg-boss-20";
+  const redirectTo = `${window.location.origin}/auth/callback?adult=1&next=${encodeURIComponent(back)}`;
   await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
 }
 

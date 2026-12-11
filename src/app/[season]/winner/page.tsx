@@ -70,7 +70,7 @@ export default async function WinnerPage({ params }: Props) {
             ? `${winner} lifted the ${n} trophy.${runner ? ` ${runner} finished runner-up.` : ""} Here's who the fans backed before the finale.`
             : `Fans on Andaaza pick who they think wins ${n}, one pick per account. This is the live count. Updated ${updatedIST()} IST.`}
         </p>
-        {w && !isLocked(w) && <Cta href={`/#e-${w.id}`}>Pick your winner</Cta>}
+        {w && !isLocked(w) && <Cta href={`/play/${slug}#e-${w.id}`}>Pick your winner</Cta>}
       </header>
 
       {w && (

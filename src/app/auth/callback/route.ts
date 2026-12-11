@@ -24,7 +24,8 @@ export async function GET(request: Request) {
     const already =
       url.searchParams.get("error_code") === "identity_already_exists" || /already linked/i.test(providerError);
     if (already) {
-      const target = new URL("/", url.origin);
+      // Back to the pick page they came from, where the feed adds their guest picks.
+      const target = new URL(safeNext.startsWith("/play/") ? safeNext : "/play/bigg-boss-20", url.origin);
       target.searchParams.set("relogin", "1");
       return NextResponse.redirect(target);
     }

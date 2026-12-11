@@ -94,7 +94,7 @@ export default async function SeasonPage({ params }: Props) {
           This page shows the live fan count. Updated {updated} IST.
         </p>
         <Link
-          href="/"
+          href={`/play/${season.slug}`}
           className="inline-flex rounded-full bg-rani px-5 py-3 font-display text-lg font-extrabold text-white hover:brightness-110"
         >
           Make your prediction
