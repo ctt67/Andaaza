@@ -41,6 +41,22 @@ function timeLeft(iso: string, now: number): string {
   return `${Math.max(1, mins)}m`;
 }
 
+// Whole-number percentages that always add up to 100 (largest remainder), so 12.5/87.5 shows 13/87.
+function wholeShares(counts: number[]): number[] {
+  const total = counts.reduce((a, b) => a + b, 0);
+  if (!total) return counts.map(() => 0);
+  const raw = counts.map((n) => (100 * n) / total);
+  const out = raw.map(Math.floor);
+  let left = 100 - out.reduce((a, b) => a + b, 0);
+  const order = raw.map((r, i) => [r - Math.floor(r), i] as const).sort((a, b) => b[0] - a[0]);
+  for (const [, i] of order) {
+    if (left <= 0) break;
+    out[i] += 1;
+    left -= 1;
+  }
+  return out;
+}
+
 function isYesNo(e: GameEvent): boolean {
   if (e.kind === "yesno") return true;
   const labels = e.options.map((o) => o.label.trim().toLowerCase());
@@ -572,11 +588,13 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
               </h2>
 
               <div className={yesNo ? "grid grid-cols-2 gap-2.5" : "space-y-2"}>
-                {event.options.map((opt) => {
+                {(() => {
+                  const split = wholeShares(event.options.map((o) => othersFor(o.id)));
+                  return event.options.map((opt, idx) => {
                   const selected = myPick?.option_id === opt.id;
                   const winner = event.winners.includes(opt.id);
                   const n = othersFor(opt.id);
-                  const pct = othersTotal ? Math.round((n / othersTotal) * 100) : 0;
+                  const pct = split[idx];
                   const pakka = selected && signedIn;
                   const kaccha = selected && !signedIn;
                   const tone = pakka
@@ -671,7 +689,8 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
                       )}
                     </button>
                   );
-                })}
+                  });
+                })()}
               </div>
 
               <div className="space-y-2.5 px-1 text-sm leading-relaxed text-muted">

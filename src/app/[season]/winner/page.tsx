@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Breadcrumbs, Cta, Disclaimer, Faq, SeasonLinks } from "@/components/SeoBits";
 import { istDate, loadSeason, total, updatedIST } from "@/lib/season-data";
-import { pct } from "@/lib/seo";
+import { pct, withShares } from "@/lib/seo";
 import { formatIST, isLocked } from "@/lib/types";
 
 export const revalidate = 300;
@@ -82,19 +82,20 @@ export default async function WinnerPage({ params }: Props) {
             {wTotal ? `${wTotal} signed-in ${wTotal === 1 ? "fan" : "fans"} picked a winner.` : "No signed-in picks yet. Be the first."}
           </p>
           <ol className="space-y-1.5">
-            {w.options
-              .map((o) => ({ ...o, n: crowd[w.id]?.[o.id] ?? 0, won: w.winners.includes(o.id) }))
-              .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label))
-              .map((o, i) => (
+            {withShares(
+              w.options
+                .map((o) => ({ ...o, n: crowd[w.id]?.[o.id] ?? 0, won: w.winners.includes(o.id) }))
+                .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label)),
+            ).map((o, i) => (
                 <li key={o.id} className={`relative flex items-center gap-3 overflow-hidden rounded-[16px] px-4 py-3 ${o.won ? "bg-rani text-white" : "bg-violet-2"}`}>
-                  <span aria-hidden className="absolute inset-y-0 left-0 bg-white/[0.08]" style={{ width: `${pct(o.n, wTotal)}%` }} />
+                  <span aria-hidden className="absolute inset-y-0 left-0 bg-white/[0.08]" style={{ width: `${o.share}%` }} />
                   <span className="relative w-5 text-sm font-bold tabular-nums opacity-70">{i + 1}</span>
                   <a href={`/${slug}/contestants/${d.contestants.find((c) => c.name === o.label)?.slug ?? ""}`} className="relative flex-1 font-display text-lg font-bold hover:underline">
                     {o.label}
                     {o.won && <span className="ml-2 text-xs font-extrabold">winner</span>}
                   </a>
                   <span className="relative text-sm font-bold tabular-nums">
-                    {pct(o.n, wTotal)}% ({o.n})
+                    {o.share}% ({o.n})
                   </span>
                 </li>
               ))}

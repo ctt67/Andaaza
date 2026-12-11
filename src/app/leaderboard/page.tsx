@@ -5,7 +5,7 @@ import { ensureProfile } from "@/lib/profile";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Leaderboard" };
+export const metadata: Metadata = { title: "Leaderboard", alternates: { canonical: "/leaderboard" } };
 
 type Row = { user_id: string; display_name: string; points: number; correct: number };
 

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getEvents, getSeasonBySlug } from "@/lib/game";
-import { eventSlug, findEventBySlug, getCrowd, pct, publicClient, seoTitle } from "@/lib/seo";
+import { eventSlug, findEventBySlug, getCrowd, pct, publicClient, seoTitle, withShares } from "@/lib/seo";
 import { formatIST, isLocked } from "@/lib/types";
 
 export const revalidate = 300;
@@ -36,10 +36,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       ? `${title}: the result is in. See the answer and how many fans called it on Andaaza.`
       : `${title} ${names}. Lock your pick before ${formatIST(event.lock_at)} IST and see who fans are backing.`;
   const url = `/${season.slug}/${eventSlug(event)}`;
+  // The season's winner page covers the same question, so search engines should rank that one.
+  const canonical = event.kind === "winner" ? `/${season.slug}/winner` : url;
   return {
     title: { absolute: `${title} | Andaaza` },
     description,
-    alternates: { canonical: url },
+    alternates: { canonical },
     openGraph: { title, description, url },
   };
 }
@@ -61,9 +63,11 @@ export default async function EventPage({ params }: Props) {
   // The split is public for the winner pick (the fan army) and once a pick has locked.
   // Before that it stays hidden, like on the game page, so nobody copies the crowd.
   const showSplit = total > 0 && (event.kind === "winner" || locked);
-  const rows = event.options
-    .map((o) => ({ id: o.id, label: o.label, n: counts[o.id] ?? 0, won: event.winners.includes(o.id) }))
-    .sort((a, b) => (showSplit ? b.n - a.n : 0) || a.label.localeCompare(b.label));
+  const rows = withShares(
+    event.options
+      .map((o) => ({ id: o.id, label: o.label, n: counts[o.id] ?? 0, won: event.winners.includes(o.id) }))
+      .sort((a, b) => (showSplit ? b.n - a.n : 0) || a.label.localeCompare(b.label)),
+  );
   const right = rows.filter((r) => r.won).reduce((t, r) => t + r.n, 0);
   const answer = rows
     .filter((r) => r.won)
@@ -120,7 +124,7 @@ export default async function EventPage({ params }: Props) {
                 <span
                   aria-hidden
                   className="absolute inset-y-0 left-0 bg-white/[0.08]"
-                  style={{ width: `${pct(r.n, total)}%` }}
+                  style={{ width: `${r.share}%` }}
                 />
               )}
               <span className="relative font-display text-lg font-bold">
@@ -129,7 +133,7 @@ export default async function EventPage({ params }: Props) {
               </span>
               {showSplit && (
                 <span className="relative text-sm font-bold tabular-nums">
-                  {pct(r.n, total)}% ({r.n})
+                  {r.share}% ({r.n})
                 </span>
               )}
             </li>

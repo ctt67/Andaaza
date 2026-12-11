@@ -29,11 +29,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         pages.push({ url: `${base}/${s.slug}/contestants/${c.slug}`, lastModified: now, changeFrequency: live ? "daily" : "monthly", priority: 0.6 });
       }
       for (const e of await getEvents(supabase, s.id)) {
+        if (e.kind === "winner") continue; // canonical is the season's /winner page
         pages.push({
           url: `${base}/${s.slug}/${eventSlug(e)}`,
           lastModified: now,
           changeFrequency: e.status === "open" ? "hourly" : "weekly",
-          priority: e.kind === "winner" ? 0.8 : 0.6,
+          priority: 0.6,
         });
       }
     }

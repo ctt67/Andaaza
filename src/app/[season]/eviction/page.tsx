@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Breadcrumbs, Cta, Disclaimer, Faq, SeasonLinks } from "@/components/SeoBits";
 import { istDate, loadSeason, total, updatedIST } from "@/lib/season-data";
-import { pct } from "@/lib/seo";
+import { pct, withShares } from "@/lib/seo";
 import { formatIST, isLocked } from "@/lib/types";
 
 export const revalidate = 300;
@@ -41,9 +41,11 @@ export default async function EvictionPage({ params }: Props) {
   const settled = e?.status === "settled";
   const showSplit = Boolean(e && locked && t > 0);
   const rows = e
-    ? e.options
-        .map((o) => ({ ...o, n: crowd[e.id]?.[o.id] ?? 0, out: e.winners.includes(o.id) }))
-        .sort((a, b) => (showSplit ? b.n - a.n : 0) || a.label.localeCompare(b.label))
+    ? withShares(
+        e.options
+          .map((o) => ({ ...o, n: crowd[e.id]?.[o.id] ?? 0, out: e.winners.includes(o.id) }))
+          .sort((a, b) => (showSplit ? b.n - a.n : 0) || a.label.localeCompare(b.label)),
+      )
     : [];
   const out = rows.filter((r) => r.out).map((r) => r.label);
   const right = rows.filter((r) => r.out).reduce((s, r) => s + r.n, 0);
@@ -94,12 +96,12 @@ export default async function EvictionPage({ params }: Props) {
           <ol className="space-y-1.5">
             {rows.map((r) => (
               <li key={r.id} className={`relative flex items-center justify-between gap-3 overflow-hidden rounded-[16px] px-4 py-3 ${r.out ? "bg-rani text-white" : "bg-violet-2"}`}>
-                {showSplit && <span aria-hidden className="absolute inset-y-0 left-0 bg-white/[0.08]" style={{ width: `${pct(r.n, t)}%` }} />}
+                {showSplit && <span aria-hidden className="absolute inset-y-0 left-0 bg-white/[0.08]" style={{ width: `${r.share}%` }} />}
                 <a href={`/${slug}/contestants/${slugOf(r.label)}`} className="relative font-display text-lg font-bold hover:underline">
                   {r.label}
                   {r.out && <span className="ml-2 text-xs font-extrabold">evicted</span>}
                 </a>
-                {showSplit && <span className="relative text-sm font-bold tabular-nums">{pct(r.n, t)}%</span>}
+                {showSplit && <span className="relative text-sm font-bold tabular-nums">{r.share}%</span>}
               </li>
             ))}
           </ol>

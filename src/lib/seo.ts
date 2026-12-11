@@ -71,6 +71,22 @@ export async function getCrowd(supabase: SupabaseClient, eventIds: string[]): Pr
   return map;
 }
 
+// Adds whole-number shares that always sum to 100 (largest remainder), so 62.5/25/12.5 shows 62/25/13.
+export function withShares<T extends { n: number }>(rows: T[]): (T & { share: number })[] {
+  const total = rows.reduce((a, r) => a + r.n, 0);
+  if (!total) return rows.map((r) => ({ ...r, share: 0 }));
+  const raw = rows.map((r) => (100 * r.n) / total);
+  const out = raw.map(Math.floor);
+  let left = 100 - out.reduce((a, b) => a + b, 0);
+  const order = raw.map((v, i) => [v - Math.floor(v), i] as const).sort((a, b) => b[0] - a[0]);
+  for (const [, i] of order) {
+    if (left <= 0) break;
+    out[i] += 1;
+    left -= 1;
+  }
+  return rows.map((r, i) => ({ ...r, share: out[i] }));
+}
+
 export function pct(n: number, total: number): number {
   return total > 0 ? Math.round((100 * n) / total) : 0;
 }
