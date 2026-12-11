@@ -34,6 +34,10 @@ export const SHOW_FACTS: ShowFacts[] = [
         q: "Who is the first finalist of Bigg Boss Telugu 10?",
         a: "Ramakrishna (RK) won the Ticket to Finale and became the first finalist.",
       },
+      {
+        q: "Did Aman leave Bigg Boss Telugu 10?",
+        a: "Yes. On Day 94 Aman took the Rs 10 lakh cash offer and walked out of the house.",
+      },
     ],
   },
   {
@@ -46,8 +50,8 @@ export const SHOW_FACTS: ShowFacts[] = [
     finale: "Sunday 20 December 2026 from 6 pm (reported)",
     extra: [
       {
-        q: "Who is the first finalist of Bigg Boss Tamil 10?",
-        a: "Jason won the Ticket to Finale and became the first finalist.",
+        q: "Who won the Bigg Boss Tamil 10 Ticket to Finale?",
+        a: "Jason won it, then gave the ticket back after admitting a foul push on TTF Vasan during the task, so he is back in the race like everyone else.",
       },
     ],
   },
