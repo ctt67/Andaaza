@@ -26,8 +26,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { season: slug } = await params;
   const season = await getSeasonBySlug(publicClient(), slug);
   if (!season) return {};
-  const title = `${season.name} Predictions: Winner, Eviction and Live Fan Poll`;
-  const description = `Who will win ${season.name}? See which housemate fans are backing to win, predict this week's eviction and Ticket to Finale, and check who called past results. Live fan count, updated every few minutes.`;
+  const kinds = new Set((await getEvents(publicClient(), season.id)).map((e) => e.kind));
+  const title = kinds.has("winner")
+    ? `${season.name} Predictions: Winner, Eviction and Live Fan Poll`
+    : `${season.name} Predictions: This Week's Fan Poll`;
+  const description = kinds.has("winner")
+    ? `Who will win ${season.name}? See who fans are backing to win, predict this week's eviction and Ticket to Finale, and check who called past results. Live fan count, updated every few minutes.`
+    : `Predict ${season.name} before each episode airs: tasks, vote-outs and twists. See what other fans picked and who called past results.`;
   return {
     title: { absolute: `${title} | Andaaza` },
     description,
@@ -74,11 +79,13 @@ export default async function SeasonPage({ params }: Props) {
     <article className="space-y-9">
       <header className="space-y-4">
         <h1 className="font-display text-[2.6rem] font-extrabold leading-[0.95] tracking-[-0.035em]">
-          {season.name} winner prediction
+          {winnerEvent ? `${season.name} winner prediction` : `${season.name} predictions`}
         </h1>
         <p className="max-w-[44ch] leading-relaxed text-muted">
-          Who will win {season.name}? Fans on Andaaza back the housemate they think will lift the trophy, and
-          predict every eviction before the episode airs. This page shows the live fan count. Updated {updated} IST.
+          {winnerEvent
+            ? `Who will win ${season.name}? Fans on Andaaza back the contestant they think will lift the trophy, and predict every eviction before the episode airs.`
+            : `Fans on Andaaza call what happens in ${season.name} before each episode airs.`}{" "}
+          This page shows the live fan count. Updated {updated} IST.
         </p>
         <Link
           href="/"
@@ -181,14 +188,23 @@ export default async function SeasonPage({ params }: Props) {
         </section>
       )}
 
-      <SeasonLinks slug={season.slug} name={season.name} current={`/${season.slug}`} />
+      <SeasonLinks
+        slug={season.slug}
+        name={season.name}
+        current={`/${season.slug}`}
+        has={{
+          winner: !!winnerEvent,
+          eviction: events.some((e) => e.kind === "eviction"),
+          contestants: !!winnerEvent,
+        }}
+      />
 
       <section className="space-y-3 text-[0.95rem] leading-relaxed text-muted">
         <h2 className="font-display text-[1.6rem] font-bold leading-tight tracking-[-0.02em] text-ink">
           How the predictions work
         </h2>
         <p>
-          Before each episode you pick an answer: who gets evicted, who wins Ticket to Finale, who wins the season.
+          Before each episode you pick an answer: who goes out, who wins the task, who wins the season.
           Picks lock before the episode airs, so nobody can change their answer after a leak. A correct pick earns 50
           points, plus up to 50 more when few fans saw it coming.
         </p>

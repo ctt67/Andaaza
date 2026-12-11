@@ -13,7 +13,7 @@ export async function getLiveSeason(supabase: SupabaseClient): Promise<Season | 
     .from("seasons")
     .select("id,name,slug,status")
     .eq("status", "live")
-    .order("created_at", { ascending: false })
+    .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
   return (data as Season | null) ?? null;
@@ -59,7 +59,7 @@ export async function getLiveSeasons(supabase: SupabaseClient): Promise<Season[]
     .from("seasons")
     .select("id,name,slug,status,shows(name)")
     .eq("status", "live")
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: true }); // oldest first: the flagship season leads
   return ((data ?? []) as unknown as (Season & { shows: { name: string } | null })[]).map((s) => ({
     id: s.id,
     name: s.name,

@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ContestantsPage({ params }: Props) {
   const { season: slug } = await params;
   const d = await loadSeason(slug);
-  if (!d) notFound();
+  if (!d || !d.contestants.length) notFound();
   const n = d.season.name;
   const left = d.contestants.filter((c) => c.inHouse);
   const gone = d.contestants.filter((c) => !c.inHouse);

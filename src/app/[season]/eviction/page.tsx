@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function EvictionPage({ params }: Props) {
   const { season: slug } = await params;
   const d = await loadSeason(slug);
-  if (!d) notFound();
+  if (!d || !d.evictionEvent) notFound();
   const { season, evictionEvent: e, crowd } = d;
   const n = season.name;
   const t = e ? total(crowd, e.id) : 0;

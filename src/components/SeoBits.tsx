@@ -67,13 +67,16 @@ export function Faq({ items }: { items: { q: string; a: string }[] }) {
   );
 }
 
-export function SeasonLinks({ slug, name, current }: { slug: string; name: string; current?: string }) {
+type Has = { winner: boolean; eviction: boolean; contestants: boolean };
+
+export function SeasonLinks({ slug, name, current, has }: { slug: string; name: string; current?: string; has?: Has }) {
+  const h = has ?? { winner: true, eviction: true, contestants: true };
   const links = [
-    { href: `/${slug}`, label: `${name} predictions` },
-    { href: `/${slug}/winner`, label: `Who will win ${name}?` },
-    { href: `/${slug}/eviction`, label: "This week's eviction" },
-    { href: `/${slug}/contestants`, label: `${name} contestants` },
-  ].filter((l) => l.href !== current);
+    { href: `/${slug}`, label: `${name} predictions`, show: true },
+    { href: `/${slug}/winner`, label: `Who will win ${name}?`, show: h.winner },
+    { href: `/${slug}/eviction`, label: "This week's eviction", show: h.eviction },
+    { href: `/${slug}/contestants`, label: `${name} contestants`, show: h.contestants },
+  ].filter((l) => l.show && l.href !== current);
   return (
     <nav className="space-y-2" aria-label={`More on ${name}`}>
       <h2 className="font-display text-xl font-bold">More on {name}</h2>

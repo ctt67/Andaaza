@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getLiveSeason } from "@/lib/game";
+import { getLiveSeasons } from "@/lib/game";
 import { ensureProfile } from "@/lib/profile";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -9,9 +9,11 @@ export const metadata: Metadata = { title: "Leaderboard", alternates: { canonica
 
 type Row = { user_id: string; display_name: string; points: number; correct: number };
 
-export default async function LeaderboardPage() {
+export default async function LeaderboardPage({ searchParams }: { searchParams: Promise<{ season?: string }> }) {
   const supabase = await supabaseServer();
-  const season = await getLiveSeason(supabase);
+  const { season: wanted } = await searchParams;
+  const seasons = await getLiveSeasons(supabase);
+  const season = seasons.find((s) => s.slug === wanted) ?? seasons[0];
   if (!season) return <p className="text-muted">No season is live right now.</p>;
 
   const [{ data }, { data: auth }] = await Promise.all([
@@ -38,6 +40,23 @@ export default async function LeaderboardPage() {
           </Link>
         )}
       </header>
+
+      {seasons.length > 1 && (
+        <nav className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]" aria-label="Shows">
+          {seasons.map((s) => (
+            <Link
+              key={s.id}
+              href={s.id === seasons[0].id ? "/leaderboard" : `/leaderboard?season=${s.slug}`}
+              aria-current={s.id === season.id ? "page" : undefined}
+              className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold ${
+                s.id === season.id ? "bg-ink text-violet" : "bg-violet-2 text-ink hover:bg-violet-3"
+              }`}
+            >
+              {s.name}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       {rows.length === 0 ? (
         <p className="rounded-3xl bg-violet-2 p-8 text-center text-muted">

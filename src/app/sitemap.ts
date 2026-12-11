@@ -21,10 +21,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       const live = s.status === "live";
       const freq = live ? "hourly" : "monthly";
       pages.push({ url: `${base}/${s.slug}`, lastModified: now, changeFrequency: freq, priority: 0.9 });
-      pages.push({ url: `${base}/${s.slug}/winner`, lastModified: now, changeFrequency: freq, priority: 0.9 });
-      pages.push({ url: `${base}/${s.slug}/eviction`, lastModified: now, changeFrequency: freq, priority: 0.9 });
-      pages.push({ url: `${base}/${s.slug}/contestants`, lastModified: now, changeFrequency: live ? "daily" : "monthly", priority: 0.7 });
       const d = await loadSeason(s.slug);
+      if (d?.winnerEvent) pages.push({ url: `${base}/${s.slug}/winner`, lastModified: now, changeFrequency: freq, priority: 0.9 });
+      if (d?.evictionEvent) pages.push({ url: `${base}/${s.slug}/eviction`, lastModified: now, changeFrequency: freq, priority: 0.9 });
+      if (d?.contestants.length) pages.push({ url: `${base}/${s.slug}/contestants`, lastModified: now, changeFrequency: live ? "daily" : "monthly", priority: 0.7 });
       for (const c of d?.contestants ?? []) {
         pages.push({ url: `${base}/${s.slug}/contestants/${c.slug}`, lastModified: now, changeFrequency: live ? "daily" : "monthly", priority: 0.6 });
       }

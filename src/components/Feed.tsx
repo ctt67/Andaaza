@@ -123,7 +123,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
   const [adult, setAdult] = useState(false);
   const [origin, setOrigin] = useState("");
   const [changed, setChanged] = useState<string | null>(null);
-  const [tab, setTab] = useState<string>("all");
+  const [tab, setTab] = useState<string>(seasons[0]?.id ?? "all"); // flagship season first
   const [allArmy, setAllArmy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
@@ -323,9 +323,11 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
     });
 
   const pickedCount = Object.keys(mine).length;
-  const openCount = events.filter((e) => !isLocked(e)).length;
-  const unpicked = events.filter((e) => !isLocked(e) && !mine[e.id]).length;
-  const nextLock = events.filter((e) => !isLocked(e)).map((e) => e.lock_at).sort()[0];
+  // Counts follow the selected show tab, so "6 left to pick" means picks in this show.
+  const scoped = events.filter((e) => tab === "all" || e.season_id === tab);
+  const openCount = scoped.filter((e) => !isLocked(e)).length;
+  const unpicked = scoped.filter((e) => !isLocked(e) && !mine[e.id]).length;
+  const nextLock = scoped.filter((e) => !isLocked(e)).map((e) => e.lock_at).sort()[0];
   const revealPoints = reveal.reduce((a, r) => a + (r.points ?? 0), 0);
   const revealAllRight = reveal.length > 0 && reveal.every((r) => r.is_correct);
   const revealAllWrong = reveal.length > 0 && reveal.every((r) => !r.is_correct);
@@ -333,7 +335,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
 
   // Hero: the show with the next lock (or the selected tab), its finale and who is still in.
   const openSorted = events.filter((e) => !isLocked(e)).sort((a, b) => a.lock_at.localeCompare(b.lock_at));
-  const featured = (tab !== "all" && seasonById[tab]) || seasonById[openSorted[0]?.season_id ?? ""] || seasons[0];
+  const featured = (tab !== "all" && seasonById[tab]) || seasons[0];
   const featuredOpen = openSorted.filter((e) => e.season_id === featured?.id);
   const finale = featuredOpen.find((e) => e.kind === "winner");
   const finaleSoon = !!finale && new Date(finale.lock_at).getTime() - now < 8 * 24 * 3600 * 1000;
@@ -526,7 +528,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
 
       {seasons.length > 1 && (
         <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]" role="tablist">
-          {[{ id: "all", label: "For you" }, ...seasons.map((s) => ({ id: s.id, label: s.show_name ?? s.name }))].map(
+          {[{ id: "all", label: "Sab shows" }, ...seasons.map((s) => ({ id: s.id, label: s.name }))].map(
             (t) => (
               <button
                 key={t.id}
@@ -579,7 +581,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
           return (
             <article key={event.id} id={`e-${event.id}`} className="scroll-mt-6 space-y-4 rounded-[26px] bg-violet-2 p-4 pb-5">
               <div className="flex items-center justify-between gap-3 px-1 text-xs font-bold">
-                <span className="text-muted">{season?.show_name ?? season?.name}</span>
+                <span className="text-muted">{season?.name ?? season?.show_name}</span>
                 <span className={urgent ? "text-[#ff7cc0]" : "text-muted"}>{timer}</span>
               </div>
 

@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function WinnerPage({ params }: Props) {
   const { season: slug } = await params;
   const d = await loadSeason(slug);
-  if (!d) notFound();
+  if (!d || !d.winnerEvent) notFound();
   const { season, winnerEvent: w, crowd } = d;
   const n = season.name;
   const done = w?.status === "settled";
