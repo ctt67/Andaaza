@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { siteUrl } from "@/lib/env";
-import { escapeHtml, sendEmail, unsubscribeUrl } from "@/lib/email";
+import { emailConfigured, escapeHtml, sendEmail, unsubscribeUrl } from "@/lib/email";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { formatIST } from "@/lib/types";
 
@@ -9,7 +9,7 @@ import { formatIST } from "@/lib/types";
 // that haven't been emailed, and marks each pick once it's done.
 export const dynamic = "force-dynamic";
 
-const MAX_PER_RUN = 80; // Resend's free plan allows 100 emails a day
+const MAX_PER_RUN = 80; // stays under free daily caps (Brevo 300, Resend 100) across a few runs
 
 type Pending = {
   pick_id: string;
@@ -37,7 +37,7 @@ export async function POST() {
 }
 
 async function run() {
-  if (!process.env.RESEND_API_KEY) return NextResponse.json({ sent: 0, note: "RESEND_API_KEY not set" });
+  if (!emailConfigured()) return NextResponse.json({ sent: 0, note: "No email provider key set" });
 
   const db = supabaseAdmin();
   const { data, error } = await db.rpc("pending_result_emails");
