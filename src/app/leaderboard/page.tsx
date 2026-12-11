@@ -13,11 +13,12 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
   const supabase = await supabaseServer();
   const { season: wanted } = await searchParams;
   const seasons = await getLiveSeasons(supabase);
-  const season = seasons.find((s) => s.slug === wanted) ?? seasons[0];
-  if (!season) return <p className="text-muted">No season is live right now.</p>;
+  if (!seasons.length) return <p className="text-muted">No season is live right now.</p>;
+  // Default is everything added up; ?season=<slug> narrows it to one show.
+  const season = seasons.find((s) => s.slug === wanted) ?? null;
 
   const [{ data }, { data: auth }] = await Promise.all([
-    supabase.rpc("get_leaderboard", { p_season: season.id }),
+    supabase.rpc("get_leaderboard", { p_season: season?.id ?? null }),
     supabase.auth.getUser(),
   ]);
   const rows = (data ?? []) as Row[];
@@ -27,12 +28,13 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
   return (
     <div className="space-y-8">
       <header className="space-y-3">
-        <p className="text-sm font-semibold text-muted">{season.name}</p>
+        <p className="text-sm font-semibold text-muted">{season ? season.name : "All shows"}</p>
         <h1 className="font-display text-[2.9rem] font-extrabold leading-[0.92] tracking-[-0.035em]">
           Sabse sahi andaaza
         </h1>
         <p className="max-w-[36ch] leading-snug text-muted">
           50 points for every correct call, plus up to 50 more when few fans saw it coming.
+          {season ? "" : " Every show adds up here."}
         </p>
         {auth.user && !auth.user.is_anonymous && (
           <Link href="/me" className="inline-block text-sm font-semibold text-muted underline underline-offset-4 hover:text-ink">
@@ -43,16 +45,17 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
 
       {seasons.length > 1 && (
         <nav className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]" aria-label="Shows">
-          {seasons.map((s) => (
+          {[{ key: "all", name: "Overall", href: "/leaderboard", on: !season },
+            ...seasons.map((s) => ({ key: s.id, name: s.name, href: `/leaderboard?season=${s.slug}`, on: s.id === season?.id }))].map((t) => (
             <Link
-              key={s.id}
-              href={s.id === seasons[0].id ? "/leaderboard" : `/leaderboard?season=${s.slug}`}
-              aria-current={s.id === season.id ? "page" : undefined}
+              key={t.key}
+              href={t.href}
+              aria-current={t.on ? "page" : undefined}
               className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold ${
-                s.id === season.id ? "bg-ink text-violet" : "bg-violet-2 text-ink hover:bg-violet-3"
+                t.on ? "bg-ink text-violet" : "bg-violet-2 text-ink hover:bg-violet-3"
               }`}
             >
-              {s.name}
+              {t.name}
             </Link>
           ))}
         </nav>

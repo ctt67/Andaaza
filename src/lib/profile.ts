@@ -1,8 +1,12 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
+// First name from Google. A guest who links Google keeps empty user_metadata, so also look
+// in the identity data. Never fall back to the email address: names are public on the leaderboard.
 function firstName(user: User): string {
   const meta = (user.user_metadata ?? {}) as Record<string, string | undefined>;
-  const full = meta.full_name || meta.name || user.email?.split("@")[0] || "Player";
+  const idData = (user.identities ?? []).map((i) => (i.identity_data ?? {}) as Record<string, string | undefined>);
+  const full =
+    meta.full_name || meta.name || idData.map((d) => d.full_name || d.name || d.given_name).find(Boolean) || "Player";
   return full.trim().split(/\s+/)[0]!.slice(0, 24);
 }
 
