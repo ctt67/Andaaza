@@ -29,6 +29,10 @@ export default function PrivacyPage() {
         used; it isn&apos;t linked to your name and isn&apos;t shared with advertisers. We don&apos;t sell
         your data.
       </p>
+      <p>
+        If you&apos;re signed in, we email you when a pick you made is settled: whether you called it,
+        your points and what&apos;s open next. Every email has a link to stop them.
+      </p>
       <h2 className="pt-2 font-display text-xl font-bold text-ink">Where it&apos;s stored</h2>
       <p>Data is stored with our hosting and database providers.</p>
       <h2 className="pt-2 font-display text-xl font-bold text-ink">Your choices</h2>
