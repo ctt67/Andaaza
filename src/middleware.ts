@@ -9,7 +9,8 @@ export async function middleware(request: NextRequest) {
   const host = request.headers.get("host") ?? "";
   if (process.env.VERCEL_ENV === "production" && host.endsWith(".vercel.app")) {
     const site = new URL(siteUrl());
-    if (!site.hostname.endsWith(".vercel.app") && site.hostname !== host) {
+    const custom = site.hostname.includes(".") && !site.hostname.endsWith(".vercel.app");
+    if (custom && site.hostname !== host) {
       const target = new URL(request.nextUrl.pathname + request.nextUrl.search, site.origin);
       return NextResponse.redirect(target, 308);
     }
