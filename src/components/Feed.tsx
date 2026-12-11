@@ -344,9 +344,8 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
   const featuredOpen = openSorted.filter((e) => e.season_id === featured?.id);
   const finale = featuredOpen.find((e) => e.kind === "winner");
   const finaleSoon = !!finale && new Date(finale.lock_at).getTime() - now < 8 * 24 * 3600 * 1000;
-  const houseEvent =
-    finale ??
-    [...featuredOpen].filter((e) => !isYesNo(e)).sort((a, b) => b.options.length - a.options.length)[0];
+  // Only a winner or eviction question lists who is still in; gang or team questions don't.
+  const houseEvent = finale ?? featuredOpen.find((e) => e.kind === "eviction");
   const house = houseEvent ? houseEvent.options.map((o) => o.label) : [];
 
   // Fan army: signed-in backers per housemate on the winner pick, biggest first.
