@@ -18,7 +18,18 @@ export async function GET(request: Request) {
 
   // Supabase reports failures as ?error=...&error_description=...
   const providerError = url.searchParams.get("error_description") ?? url.searchParams.get("error");
-  if (providerError) return back(providerError);
+  if (providerError) {
+    // This Google account already has an Andaaza account (made on another device or browser).
+    // Send the guest to sign in to that account instead; their open picks are carried across.
+    const already =
+      url.searchParams.get("error_code") === "identity_already_exists" || /already linked/i.test(providerError);
+    if (already) {
+      const target = new URL("/", url.origin);
+      target.searchParams.set("relogin", "1");
+      return NextResponse.redirect(target);
+    }
+    return back(providerError);
+  }
   if (!code) return back("No sign-in code came back from Supabase");
 
   const supabase = await supabaseServer();

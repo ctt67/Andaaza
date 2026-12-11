@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { firstSource, NOTRACK_KEY, track, visitSource } from "@/lib/client-actions";
+import { firstSource, NOTRACK_KEY, reloginWithGoogle, track, visitSource } from "@/lib/client-actions";
 
 // Records a page view on every route change, and "signin_done" when Google sends someone back.
 export default function Tracker() {
@@ -37,6 +37,10 @@ export default function Tracker() {
     });
 
     const params = new URLSearchParams(window.location.search);
+    if (params.get("relogin") === "1") {
+      void reloginWithGoogle();
+      return;
+    }
     if (params.get("signed_in") === "1") {
       track("signin_done", { path: pathname.slice(0, 120) });
       params.delete("signed_in");

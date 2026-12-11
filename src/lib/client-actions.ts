@@ -114,6 +114,27 @@ export async function signInWithGoogle(user: User | null, nextPath: string) {
   await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
 }
 
+// The guest's Google account already belongs to another Andaaza account: remember the guest's
+// picks, then sign in to that account. The feed adds the picks on return (see IMPORT_KEY).
+export async function reloginWithGoogle() {
+  const supabase = supabaseBrowser();
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user?.is_anonymous) {
+      const { data } = await supabase.from("picks").select("event_id, option_id").eq("user_id", user.id);
+      const pairs = ((data ?? []) as { event_id: string; option_id: string }[]).map((r) => `${r.event_id}.${r.option_id}`);
+      if (pairs.length) store()?.setItem(IMPORT_KEY, pairs.join("~"));
+    }
+  } catch (e) {
+    console.warn("Couldn't save guest picks before sign-in", e);
+  }
+  track("signin_relogin", {});
+  const redirectTo = `${window.location.origin}/auth/callback?adult=1&next=${encodeURIComponent("/")}`;
+  await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
+}
+
 // Google Calendar link that reminds you an hour before a pick locks.
 export function reminderUrl(title: string, lockAtIso: string, pageUrl: string): string {
   const lock = new Date(lockAtIso).getTime();
