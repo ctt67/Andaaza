@@ -373,7 +373,10 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
           {finale && (
             <span className="inline-flex items-center gap-2 rounded-full bg-marigold px-3.5 py-1.5 text-sm font-extrabold text-violet">
               <span className="h-2 w-2 animate-pulse rounded-full bg-rani motion-reduce:animate-none" aria-hidden />
-              {finaleSoon ? `Finale week: ${timeLeft(finale.lock_at, now)} to go` : `Finale in ${timeLeft(finale.lock_at, now)}`}
+              {/* Countdowns differ by a minute between the server render and the browser. */}
+              <span suppressHydrationWarning>
+                {finaleSoon ? `Finale week: ${timeLeft(finale.lock_at, now)} to go` : `Finale in ${timeLeft(finale.lock_at, now)}`}
+              </span>
             </span>
           )}
           <h1 className="font-display text-[3.7rem] font-extrabold leading-[0.86] tracking-[-0.045em] sm:text-[4.6rem]">
@@ -449,7 +452,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
                 Full {featured.name} prediction page
               </Link>
               {armyTotal === 0 && (
-                <p className="px-1 text-sm text-muted">No one has backed anyone yet. Pehla fan tu ban.</p>
+                <p className="px-1 text-sm text-muted">{t.armyEmpty}</p>
               )}
               {myWinnerLabel && signedIn && origin && (
                 <div className="space-y-2 px-1 pt-1">
@@ -515,9 +518,11 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
           {nextLock && (
             <span className="inline-flex items-center gap-2 rounded-full bg-violet-2 px-3.5 py-2">
               <span className="h-2 w-2 rounded-full bg-marigold" aria-hidden />
-              {unpicked > 0
-                ? `${unpicked} left to pick, next lock in ${timeLeft(nextLock, now)}`
-                : `All ${openCount} picked, next lock in ${timeLeft(nextLock, now)}`}
+              <span suppressHydrationWarning>
+                {unpicked > 0
+                  ? `${unpicked} left to pick, next lock in ${timeLeft(nextLock, now)}`
+                  : `All ${openCount} picked, next lock in ${timeLeft(nextLock, now)}`}
+              </span>
             </span>
           )}
         </div>
@@ -585,7 +590,7 @@ export default function Feed({ events, seasons, displayName, challenger }: Props
             <article key={event.id} id={`e-${event.id}`} className="scroll-mt-6 space-y-4 rounded-[26px] bg-violet-2 p-4 pb-5">
               <div className="flex items-center justify-between gap-3 px-1 text-xs font-bold">
                 <span className="text-muted">{season?.name ?? season?.show_name}</span>
-                <span className={urgent ? "text-[#ff7cc0]" : "text-muted"}>{timer}</span>
+                <span suppressHydrationWarning className={urgent ? "text-[#ff7cc0]" : "text-muted"}>{timer}</span>
               </div>
 
               <h2 className="px-1 font-display text-[1.5rem] font-bold leading-[1.06] tracking-[-0.02em]">
