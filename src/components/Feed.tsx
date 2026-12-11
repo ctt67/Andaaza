@@ -34,6 +34,24 @@ type Settled = {
 };
 
 const SEEN_KEY = "andaaza_seen_results";
+const RANK_KEY = "andaaza_last_rank"; // overall rank at the last visit, to show movement on the results popup
+
+function readRank(): number | null {
+  try {
+    const n = Number(localStorage.getItem(RANK_KEY));
+    return n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeRank(n: number | null) {
+  try {
+    if (n) localStorage.setItem(RANK_KEY, String(n));
+  } catch {
+    // Storage blocked; movement just won't show.
+  }
+}
 
 function timeLeft(iso: string, now: number): string {
   const ms = new Date(iso).getTime() - now;
@@ -123,11 +141,15 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   const [theirs, setTheirs] = useState<Record<string, string>>({});
   const [stats, setStats] = useState<Stats | null>(null);
   const [reveal, setReveal] = useState<Settled[]>([]);
+  // Share of signed-in fans who made the same (correct) call, per revealed pick.
+  const [revealShare, setRevealShare] = useState<Record<string, number>>({});
+  const [rank, setRank] = useState<{ now: number | null; before: number | null }>({ now: null, before: null });
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [adult, setAdult] = useState(false);
   const [origin, setOrigin] = useState("");
   const [changed, setChanged] = useState<string | null>(null);
+  const [justPicked, setJustPicked] = useState<string | null>(null);
   const [tab, setTab] = useState<string>(seasons[0]?.id ?? "all"); // flagship season first
   const [allArmy, setAllArmy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -242,8 +264,30 @@ export default function Feed({ events, seasons, displayName, challenger, initial
         if (fresh.length) {
           setReveal(fresh);
           track("reveal_view", { count: fresh.length });
+          const right = fresh.filter((r) => r.is_correct);
+          if (right.length) {
+            const shares: Record<string, number> = {};
+            await Promise.all(
+              right.map(async (r) => {
+                const { data: rc } = await supabase.rpc("get_receipt", { p_pick: r.pick_id });
+                const row = (rc as { option_picks: number; total_picks: number }[] | null)?.[0];
+                if (row && Number(row.total_picks) > 0) {
+                  shares[r.pick_id] = Math.max(1, Math.round((100 * Number(row.option_picks)) / Number(row.total_picks)));
+                }
+              }),
+            );
+            setRevealShare(shares);
+          }
         }
-        if (!current.is_anonymous) await loadStats();
+        if (!current.is_anonymous) {
+          await loadStats();
+          const { data: board } = await supabase.rpc("get_leaderboard", { p_season: null });
+          const idx = ((board ?? []) as { user_id: string }[]).findIndex((b) => b.user_id === current!.id);
+          const nowRank = idx >= 0 ? idx + 1 : null;
+          setRank({ now: nowRank, before: readRank() });
+          // Without new results to show, this visit becomes the baseline for next time.
+          if (!fresh.length) writeRank(nowRank);
+        }
       }
       await Promise.all([loadCrowd(), loadChallenger()]);
       setReady(true);
@@ -272,6 +316,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
       const previous = mine[event.id]?.option_id;
       setMine((m) => ({ ...m, [event.id]: { id: data.id, option_id: data.option_id, doubled: data.doubled } }));
       track(pollIds.has(event.id) ? "poll_vote" : "pick", { event: event.id, guest: !!current.is_anonymous, change: !!previous });
+      if (!pollIds.has(event.id)) setJustPicked(event.id);
       if (previous && previous !== optionId) {
         setChanged(event.id);
         setTimeout(() => setChanged((c) => (c === event.id ? null : c)), 2000);
@@ -317,6 +362,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
 
   function closeReveal() {
     writeSeen(reveal.map((r) => r.pick_id));
+    writeRank(rank.now);
     setReveal([]);
   }
 
@@ -799,6 +845,28 @@ export default function Feed({ events, seasons, displayName, challenger, initial
               <div className="space-y-2.5 px-1 text-sm leading-relaxed text-muted">
                 {changed === event.id && <p className="font-semibold text-marigold">Pick changed</p>}
 
+                {justPicked === event.id &&
+                  (() => {
+                    const next = visible.find((e) => e.id !== event.id && !isLocked(e) && !mine[e.id]);
+                    return next ? (
+                      <a
+                        href={`#e-${next.id}`}
+                        onClick={() => {
+                          setJustPicked(null);
+                          track("next_pick", { from: event.id });
+                        }}
+                        className="flex items-center justify-between gap-3 rounded-[16px] bg-ink px-4 py-3 font-display font-bold text-violet"
+                      >
+                        <span className="min-w-0 truncate">Next: {next.title}</span>
+                        <span aria-hidden>↓</span>
+                      </a>
+                    ) : (
+                      <p className="font-semibold text-ink">
+                        Sab pick ho gaye. Result aate hi yahan dikhega{signedIn ? ", aur email bhi aayega" : ""}.
+                      </p>
+                    );
+                  })()}
+
                 {myPick && !signedIn && <p>{tc.guestPickNote}</p>}
 
                 {myPick && signedIn && (
@@ -971,6 +1039,13 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                       {r.option_label}
                       {r.doubled && <span className="ml-2 text-sm text-marigold">x2</span>}
                     </span>
+                    {r.is_correct && revealShare[r.pick_id] !== undefined && (
+                      <span className="block text-xs font-semibold opacity-85">
+                        {revealShare[r.pick_id] <= 30
+                          ? `Sirf ${revealShare[r.pick_id]}% fans ne ye bola tha`
+                          : `${revealShare[r.pick_id]}% fans ne bhi ye bola tha`}
+                      </span>
+                    )}
                   </span>
                   <span className="shrink-0 text-right font-display text-lg font-extrabold">
                     {r.is_correct ? `+${r.points ?? 0}` : r.points ? r.points : "Galat"}
@@ -978,6 +1053,23 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                 </li>
               ))}
             </ul>
+
+            {signedIn && rank.now && (
+              <p className="flex items-baseline gap-2 font-semibold">
+                <span className="font-display text-2xl font-extrabold">#{rank.now}</span>
+                <span>
+                  overall
+                  {rank.before && rank.before > rank.now
+                    ? `, up ${rank.before - rank.now} since last time`
+                    : rank.before && rank.before < rank.now
+                      ? `, down ${rank.now - rank.before}. Agla pick sambhal ke.`
+                      : ""}
+                </span>
+                <Link href="/leaderboard" onClick={closeReveal} className="ml-auto text-sm underline underline-offset-4 opacity-85">
+                  Leaderboard
+                </Link>
+              </p>
+            )}
 
             {signedIn && stats && stats.streak > 0 && (
               <p className="flex items-center gap-2 font-semibold">

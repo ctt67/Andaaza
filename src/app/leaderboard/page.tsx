@@ -9,16 +9,22 @@ export const metadata: Metadata = { title: "Leaderboard", alternates: { canonica
 
 type Row = { user_id: string; display_name: string; points: number; correct: number };
 
-export default async function LeaderboardPage({ searchParams }: { searchParams: Promise<{ season?: string }> }) {
+export default async function LeaderboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ season?: string; period?: string }>;
+}) {
   const supabase = await supabaseServer();
-  const { season: wanted } = await searchParams;
+  const { season: wanted, period } = await searchParams;
+  // "This week" counts points earned since Monday (IST), so newcomers can top a board right away.
+  const week = period === "week";
   const seasons = await getLiveSeasons(supabase);
   if (!seasons.length) return <p className="text-muted">No season is live right now.</p>;
   // Default is everything added up; ?season=<slug> narrows it to one show.
   const season = seasons.find((s) => s.slug === wanted) ?? null;
 
   const [{ data }, { data: auth }] = await Promise.all([
-    supabase.rpc("get_leaderboard", { p_season: season?.id ?? null }),
+    supabase.rpc(week ? "get_leaderboard_week" : "get_leaderboard", { p_season: season?.id ?? null }),
     supabase.auth.getUser(),
   ]);
   const rows = (data ?? []) as Row[];
@@ -28,7 +34,9 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
   return (
     <div className="space-y-8">
       <header className="space-y-3">
-        <p className="text-sm font-semibold text-muted">{season ? season.name : "All shows"}</p>
+        <p className="text-sm font-semibold text-muted">
+          {season ? season.name : "All shows"} · {week ? "this week" : "all season"}
+        </p>
         <h1 className="font-display text-[2.9rem] font-extrabold leading-[0.92] tracking-[-0.035em]">
           Sabse sahi andaaza
         </h1>
@@ -43,10 +51,39 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
         )}
       </header>
 
+      <nav className="flex gap-2" aria-label="Period">
+        {[
+          { key: "all", name: "All season", on: !week },
+          { key: "week", name: "This week", on: week },
+        ].map((p) => {
+          const q = new URLSearchParams();
+          if (season) q.set("season", season.slug);
+          if (p.key === "week") q.set("period", "week");
+          const href = `/leaderboard${q.toString() ? `?${q}` : ""}`;
+          return (
+            <Link
+              key={p.key}
+              href={href}
+              aria-current={p.on ? "page" : undefined}
+              className={`rounded-full px-4 py-2 text-sm font-bold ${
+                p.on ? "bg-marigold text-violet" : "border border-white/20 text-ink hover:border-white/50"
+              }`}
+            >
+              {p.name}
+            </Link>
+          );
+        })}
+      </nav>
+
       {seasons.length > 1 && (
         <nav className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]" aria-label="Shows">
-          {[{ key: "all", name: "Overall", href: "/leaderboard", on: !season },
-            ...seasons.map((s) => ({ key: s.id, name: s.name, href: `/leaderboard?season=${s.slug}`, on: s.id === season?.id }))].map((t) => (
+          {[{ key: "all", name: "Overall", href: week ? "/leaderboard?period=week" : "/leaderboard", on: !season },
+            ...seasons.map((s) => ({
+              key: s.id,
+              name: s.name,
+              href: `/leaderboard?season=${s.slug}${week ? "&period=week" : ""}`,
+              on: s.id === season?.id,
+            }))].map((t) => (
             <Link
               key={t.key}
               href={t.href}
@@ -63,7 +100,9 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
 
       {rows.length === 0 ? (
         <p className="rounded-3xl bg-violet-2 p-8 text-center text-muted">
-          No results yet. Scores show up here once the first result is in.
+          {week
+            ? "No points scored this week yet. The next result puts someone on top."
+            : "No results yet. Scores show up here once the first result is in."}
         </p>
       ) : (
         <ol className="space-y-2">
