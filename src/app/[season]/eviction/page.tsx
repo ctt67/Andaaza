@@ -1,0 +1,133 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Breadcrumbs, Cta, Disclaimer, Faq, SeasonLinks } from "@/components/SeoBits";
+import { istDate, loadSeason, total, updatedIST } from "@/lib/season-data";
+import { pct } from "@/lib/seo";
+import { formatIST, isLocked } from "@/lib/types";
+
+export const revalidate = 300;
+export async function generateStaticParams() {
+  return [];
+}
+
+type Props = { params: Promise<{ season: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { season: slug } = await params;
+  const d = await loadSeason(slug);
+  if (!d) return {};
+  const n = d.season.name;
+  const e = d.evictionEvent;
+  const title = `${n} Eviction This Week: Who Will Be Evicted? (Fan Prediction)`;
+  const description = e
+    ? `Who will be eliminated from ${n} this week? Nominated: ${e.options.map((o) => o.label).join(", ")}. Lock your eviction pick before ${istDate(e.lock_at)} and see how fans called it.`
+    : `Predict who gets evicted from ${n} each week, before the episode airs.`;
+  return {
+    title: { absolute: `${title} | Andaaza` },
+    description,
+    alternates: { canonical: `/${slug}/eviction` },
+    openGraph: { title, description, url: `/${slug}/eviction` },
+  };
+}
+
+export default async function EvictionPage({ params }: Props) {
+  const { season: slug } = await params;
+  const d = await loadSeason(slug);
+  if (!d) notFound();
+  const { season, evictionEvent: e, crowd } = d;
+  const n = season.name;
+  const t = e ? total(crowd, e.id) : 0;
+  const locked = e ? isLocked(e) : false;
+  const settled = e?.status === "settled";
+  const showSplit = Boolean(e && locked && t > 0);
+  const rows = e
+    ? e.options
+        .map((o) => ({ ...o, n: crowd[e.id]?.[o.id] ?? 0, out: e.winners.includes(o.id) }))
+        .sort((a, b) => (showSplit ? b.n - a.n : 0) || a.label.localeCompare(b.label))
+    : [];
+  const out = rows.filter((r) => r.out).map((r) => r.label);
+  const right = rows.filter((r) => r.out).reduce((s, r) => s + r.n, 0);
+  const top = showSplit ? rows[0] : undefined;
+  const past = d.events
+    .filter((x) => x.kind === "eviction" && x.status === "settled" && x.id !== e?.id)
+    .sort((a, b) => b.lock_at.localeCompare(a.lock_at));
+  const slugOf = (label: string) => d.contestants.find((c) => c.name === label)?.slug ?? "";
+
+  const faq = [
+    e && {
+      q: `Who will be evicted from ${n} this week?`,
+      a: settled
+        ? `${out.join(" and ")} ${out.length > 1 ? "were" : "was"} evicted.${t ? ` ${pct(right, t)}% of signed-in fans on Andaaza called it.` : ""}`
+        : locked && top
+          ? `Picks are locked. Most fans on Andaaza picked ${top.label} (${pct(top.n, t)}%) to go. The result comes with the episode.`
+          : `Fans are locking their picks until ${istDate(e.lock_at)}. The fan split shows once picks lock, so nobody just copies the crowd.`,
+    },
+    e && { q: `Who is nominated in ${n} this week?`, a: `Nominated this week: ${e.options.map((o) => o.label).join(", ")}.` },
+    { q: "Is this the official vote?", a: `No. This is a free fan prediction game. Voting to save housemates happens on the show's streaming app, and picks here don't affect it.` },
+  ].filter((x): x is { q: string; a: string } => Boolean(x));
+
+  return (
+    <article className="space-y-9">
+      <Breadcrumbs items={[{ name: "Andaaza", path: "/" }, { name: `${n} predictions`, path: `/${slug}` }, { name: "This week's eviction", path: `/${slug}/eviction` }]} />
+      <header className="space-y-4">
+        <h1 className="font-display text-[2.6rem] font-extrabold leading-[0.95] tracking-[-0.035em]">
+          {settled ? `${out.join(" and ")} evicted from ${n}` : `Who will be evicted from ${n} this week?`}
+        </h1>
+        {e && <p className="font-display text-xl font-bold text-muted">{e.title}</p>}
+        <p className="max-w-[44ch] leading-relaxed text-muted">
+          {!e
+            ? "No eviction pick is open right now. Check back before the next Weekend Ka Vaar."
+            : settled
+              ? `The result is in.${t ? ` ${pct(right, t)}% of ${t} signed-in fans called it.` : ""}`
+              : locked
+                ? `Picks locked ${formatIST(e.lock_at)} IST. The result comes with the episode.`
+                : `Picks lock ${formatIST(e.lock_at)} IST, before the episode airs.${t ? ` ${t} signed-in ${t === 1 ? "fan has" : "fans have"} picked.` : ""} Updated ${updatedIST()} IST.`}
+        </p>
+        {e && !locked && <Cta href={`/#e-${e.id}`}>Lock your eviction pick</Cta>}
+      </header>
+
+      {e && (
+        <section className="space-y-2">
+          <h2 className="font-display text-[1.6rem] font-bold leading-tight tracking-[-0.02em]">
+            {showSplit ? "What fans picked" : "Nominated this week"}
+          </h2>
+          <ol className="space-y-1.5">
+            {rows.map((r) => (
+              <li key={r.id} className={`relative flex items-center justify-between gap-3 overflow-hidden rounded-[16px] px-4 py-3 ${r.out ? "bg-rani text-white" : "bg-violet-2"}`}>
+                {showSplit && <span aria-hidden className="absolute inset-y-0 left-0 bg-white/[0.08]" style={{ width: `${pct(r.n, t)}%` }} />}
+                <a href={`/${slug}/contestants/${slugOf(r.label)}`} className="relative font-display text-lg font-bold hover:underline">
+                  {r.label}
+                  {r.out && <span className="ml-2 text-xs font-extrabold">evicted</span>}
+                </a>
+                {showSplit && <span className="relative text-sm font-bold tabular-nums">{pct(r.n, t)}%</span>}
+              </li>
+            ))}
+          </ol>
+          {!showSplit && !locked && <p className="text-sm text-muted">The fan split shows here once picks lock.</p>}
+        </section>
+      )}
+
+      {past.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="font-display text-[1.6rem] font-bold leading-tight tracking-[-0.02em]">Past evictions</h2>
+          <ul className="space-y-1.5">
+            {past.map((p) => {
+              const pt = total(crowd, p.id);
+              const r = p.winners.reduce((s, id) => s + (crowd[p.id]?.[id] ?? 0), 0);
+              return (
+                <li key={p.id} className="rounded-[16px] bg-violet-2 px-4 py-3 text-sm">
+                  <span className="font-bold">{p.options.filter((o) => p.winners.includes(o.id)).map((o) => o.label).join(" and ")}</span>
+                  <span className="text-muted"> evicted, {istDate(p.lock_at)}{pt ? `. ${pct(r, pt)}% of fans called it` : ""}.</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      <Faq items={faq} />
+      <SeasonLinks slug={slug} name={n} current={`/${slug}/eviction`} />
+      <Disclaimer name={n} />
+    </article>
+  );
+}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getEvents, getSeasonBySlug } from "@/lib/game";
+import { SeasonLinks } from "@/components/SeoBits";
 import { eventSlug, getCrowd, pct, publicClient, seoTitle } from "@/lib/seo";
 import { formatIST, isLocked } from "@/lib/types";
 
@@ -25,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { season: slug } = await params;
   const season = await getSeasonBySlug(publicClient(), slug);
   if (!season) return {};
-  const title = `${season.name} Winner Prediction and Fan Poll (Live)`;
+  const title = `${season.name} Predictions: Winner, Eviction and Live Fan Poll`;
   const description = `Who will win ${season.name}? See which housemate fans are backing to win, predict this week's eviction and Ticket to Finale, and check who called past results. Live fan count, updated every few minutes.`;
   return {
     title: { absolute: `${title} | Andaaza` },
@@ -179,6 +180,8 @@ export default async function SeasonPage({ params }: Props) {
           </ul>
         </section>
       )}
+
+      <SeasonLinks slug={season.slug} name={season.name} current={`/${season.slug}`} />
 
       <section className="space-y-3 text-[0.95rem] leading-relaxed text-muted">
         <h2 className="font-display text-[1.6rem] font-bold leading-tight tracking-[-0.02em] text-ink">

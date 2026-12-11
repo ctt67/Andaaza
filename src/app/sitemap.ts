@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { siteUrl } from "@/lib/env";
 import { getEvents } from "@/lib/game";
+import { loadSeason } from "@/lib/season-data";
 import { eventSlug, publicClient } from "@/lib/seo";
 
 export const revalidate = 3600;
@@ -18,7 +19,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const { data } = await supabase.from("seasons").select("id,slug,status").in("status", ["live", "ended"]);
     for (const s of (data ?? []) as { id: string; slug: string; status: string }[]) {
       const live = s.status === "live";
-      pages.push({ url: `${base}/${s.slug}`, lastModified: now, changeFrequency: live ? "hourly" : "monthly", priority: 0.9 });
+      const freq = live ? "hourly" : "monthly";
+      pages.push({ url: `${base}/${s.slug}`, lastModified: now, changeFrequency: freq, priority: 0.9 });
+      pages.push({ url: `${base}/${s.slug}/winner`, lastModified: now, changeFrequency: freq, priority: 0.9 });
+      pages.push({ url: `${base}/${s.slug}/eviction`, lastModified: now, changeFrequency: freq, priority: 0.9 });
+      pages.push({ url: `${base}/${s.slug}/contestants`, lastModified: now, changeFrequency: live ? "daily" : "monthly", priority: 0.7 });
+      const d = await loadSeason(s.slug);
+      for (const c of d?.contestants ?? []) {
+        pages.push({ url: `${base}/${s.slug}/contestants/${c.slug}`, lastModified: now, changeFrequency: live ? "daily" : "monthly", priority: 0.6 });
+      }
       for (const e of await getEvents(supabase, s.id)) {
         pages.push({
           url: `${base}/${s.slug}/${eventSlug(e)}`,

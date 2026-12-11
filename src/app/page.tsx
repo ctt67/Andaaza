@@ -12,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const seasons = await getLiveSeasons(await supabaseServer());
   const name = seasons[0]?.name;
   if (!name) return {};
-  const title = `${name} predictions: kaun jeetega, kaun bahar? | ${BRAND.name}`;
+  const title = `${name} Predictions: Who Will Win, Who Gets Evicted | ${BRAND.name}`;
   const description = `Free ${name} prediction game. Call the eviction, Ticket to Finale and the winner before it airs, then share your saboot. No money, no betting.`;
   return {
     title: { absolute: title },
