@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getEvents, getSeasonBySlug } from "@/lib/game";
-import { SeasonLinks } from "@/components/SeoBits";
+import { Breadcrumbs, Faq, SeasonLinks } from "@/components/SeoBits";
+import { factsFor, seasonFaq } from "@/lib/show-facts";
 import { eventSlug, getCrowd, pct, publicClient, seoTitle } from "@/lib/seo";
 import { formatIST, isLocked } from "@/lib/types";
 
@@ -30,9 +31,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = kinds.has("winner")
     ? `${season.name} Predictions: Winner, Eviction and Live Fan Poll`
     : `${season.name} Predictions: This Week's Fan Poll`;
+  const f = factsFor(season.slug);
+  const facts = f ? ` Hosted by ${f.host}${f.finale ? `, finale ${f.finale.replace(/ \(.*\)$/, "")}` : ""}.` : "";
   const description = kinds.has("winner")
-    ? `Who will win ${season.name}? See who fans are backing to win, predict this week's eviction and Ticket to Finale, and check who called past results. Live fan count, updated every few minutes.`
-    : `Predict ${season.name} before each episode airs: tasks, vote-outs and twists. See what other fans picked and who called past results.`;
+    ? `Who will win ${season.name}? See who fans are backing to win, predict this week's eviction and check who called past results.${facts}`
+    : `Predict ${season.name} before each episode airs: tasks, vote-outs and which gang wins. See what other fans picked.${facts}`;
   return {
     title: { absolute: `${title} | Andaaza` },
     description,
@@ -75,8 +78,11 @@ export default async function SeasonPage({ params }: Props) {
     hour12: true,
   });
 
+  const facts = factsFor(season.slug);
+
   return (
     <article className="space-y-9">
+      <Breadcrumbs items={[{ name: "Andaaza", path: "/" }, { name: `${season.name} predictions`, path: `/${season.slug}` }]} />
       <header className="space-y-4">
         <h1 className="font-display text-[2.6rem] font-extrabold leading-[0.95] tracking-[-0.035em]">
           {winnerEvent ? `${season.name} winner prediction` : `${season.name} predictions`}
@@ -187,6 +193,8 @@ export default async function SeasonPage({ params }: Props) {
           </ul>
         </section>
       )}
+
+      {facts && <Faq items={seasonFaq(facts)} />}
 
       <SeasonLinks
         slug={season.slug}

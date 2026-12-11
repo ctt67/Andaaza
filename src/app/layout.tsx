@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Analytics } from "@vercel/analytics/next";
 import Link from "next/link";
+import { SHOW_FACTS } from "@/lib/show-facts";
 import InAppSheet from "@/components/InAppSheet";
 import Tracker from "@/components/Tracker";
 import "./globals.css";
@@ -61,6 +62,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </nav>
           <main className="flex-1 pb-12 pt-4">{children}</main>
           <footer className="space-y-3 border-t border-white/10 py-7 text-xs leading-relaxed text-muted">
+            <nav aria-label="Shows" className="flex flex-wrap gap-x-4 gap-y-1 font-semibold">
+              {SHOW_FACTS.filter((f) => f.live).map((f) => (
+                <Link key={f.slug} href={`/${f.slug}`} className="hover:text-ink">
+                  {f.name} predictions
+                </Link>
+              ))}
+            </nav>
             <p className="max-w-[46ch]">{BRAND.disclaimer}</p>
             <p className="flex gap-5 font-semibold">
               <Link href="/terms" className="hover:text-ink">

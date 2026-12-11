@@ -13,7 +13,10 @@ export async function generateMetadata(): Promise<Metadata> {
   const name = seasons[0]?.name;
   if (!name) return {};
   const title = `${name} Predictions: Who Will Win, Who Gets Evicted | ${BRAND.name}`;
-  const description = `Free ${name} prediction game. Call the eviction, Ticket to Finale and the winner before it airs, then share your saboot. No money, no betting.`;
+  const others = seasons.slice(1).map((s) => s.name);
+  const description = `Free ${name} prediction game. Call the eviction and the winner before it airs and see who fans back.${
+    others.length ? ` Also ${others.join(", ")}.` : ""
+  } No money, no betting.`;
   return {
     title: { absolute: title },
     description,

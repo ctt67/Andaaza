@@ -52,6 +52,12 @@ export function seoTitle(e: Pick<GameEvent, "kind" | "title" | "lock_at">, seaso
       return `${seasonName} Eviction Prediction: Who Will Be Evicted? (${week})`;
     case "ticket_to_finale":
       return `${seasonName} Ticket to Finale Prediction`;
+    case "gang_winner":
+      return `${seasonName} Winner Prediction: Whose Gang Wins?`;
+    case "vote_out":
+      return `${seasonName} Vote Out Prediction (${week})`;
+    case "task":
+      return `${seasonName} Task Prediction (${week}): OGs or NewGs?`;
     case "captain":
       return `${seasonName} Captain Prediction (${week})`;
     default:
