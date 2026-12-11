@@ -11,6 +11,7 @@ create table if not exists public.result_emails (
   skipped boolean not null default false
 );
 alter table public.result_emails enable row level security; -- no policies: server only
+grant select, insert, update, delete on public.result_emails to service_role;
 
 -- Settled picks of signed-in players that haven't been emailed yet. Only results from the last
 -- 3 days, so turning this on never mails people about old results.

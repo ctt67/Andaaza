@@ -48,10 +48,11 @@ async function run() {
   // Opted-out players: mark their picks handled and move on.
   const optedOut = rows.filter((r) => r.opted_out);
   if (optedOut.length) {
-    await db.from("result_emails").upsert(
+    const { error: skipError } = await db.from("result_emails").upsert(
       optedOut.map((r) => ({ pick_id: r.pick_id, user_id: r.user_id, skipped: true })),
       { onConflict: "pick_id" },
     );
+    if (skipError) return NextResponse.json({ error: `Could not record sends: ${skipError.message}` }, { status: 500 });
   }
 
   const byUser = new Map<string, Pending[]>();
@@ -86,10 +87,12 @@ async function run() {
       continue;
     }
     sent += 1;
-    await db.from("result_emails").upsert(
+    const { error: markError } = await db.from("result_emails").upsert(
       picks.map((p) => ({ pick_id: p.pick_id, user_id: userId })),
       { onConflict: "pick_id" },
     );
+    // If we can't record the send, stop now: carrying on would email the same people again next run.
+    if (markError) return NextResponse.json({ sent, error: `Could not record sends: ${markError.message}` }, { status: 500 });
   }
 
   return NextResponse.json({ sent, failures: failures.slice(0, 3) });
