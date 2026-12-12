@@ -7,7 +7,7 @@ export async function middleware(request: NextRequest) {
   // Once the site has its own domain (NEXT_PUBLIC_SITE_URL), send visitors on the production
   // vercel.app address there, keeping the path. Preview deployments are left alone.
   const host = request.headers.get("host") ?? "";
-  if (process.env.VERCEL_ENV === "production" && host.endsWith(".vercel.app")) {
+  if (process.env.VERCEL_ENV === "production" && host.endsWith(".vercel.app") && !request.nextUrl.pathname.startsWith("/api/account/selftest")) {
     const site = new URL(siteUrl());
     const custom = site.hostname.includes(".") && !site.hostname.endsWith(".vercel.app");
     if (custom && site.hostname !== host) {
