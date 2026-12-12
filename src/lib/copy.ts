@@ -45,6 +45,16 @@ const HI = {
   pollVoted: (n: number) => `${n} ${n === 1 ? "vote" : "votes"} so far. Naya sawaal kal.`,
   pollYesterday: (label: string, pct: number, q: string) => `Kal ka result: ${pct}% ne kaha ${label} (${q})`,
   pollShare: (q: string) => `${q} Mera vote ho gaya, tera?`,
+  stakes: (pct: number | null, label: string, pts: number) =>
+    pct === null
+      ? `Sabse pehla andaaza tera. ${label} sahi nikla toh abhi ke hisaab se +${pts} points.`
+      : `${pct < 40 ? "Sirf " : ""}${pct}% fans ${label} ke saath. Sahi nikla toh abhi ke hisaab se +${pts} points.`,
+  stakesHow: "Jitne kam fans tere saath, utne zyada points.",
+  resultWhen: (when: string) => `Picks lock ${when}, result episode ke baad.`,
+  saveWa: "WhatsApp pe bhej",
+  waText: (title: string, label: string, url: string) => `Mera andaaza: ${label} (${title}). Tera kya hai? ${url}`,
+  remindResult: "Result yaad dila",
+  nextPick: (left: number) => `Agla pick lagao (${left} baaki)`,
 };
 
 const EN: typeof HI = {
@@ -81,6 +91,16 @@ const EN: typeof HI = {
   pollVoted: (n: number) => `${n} ${n === 1 ? "vote" : "votes"} so far. New question tomorrow.`,
   pollYesterday: (label: string, pct: number, q: string) => `Yesterday: ${pct}% said ${label} (${q})`,
   pollShare: (q: string) => `${q} I voted, your turn.`,
+  stakes: (pct: number | null, label: string, pts: number) =>
+    pct === null
+      ? `You're the first to call this. If ${label} is right, that's +${pts} points right now.`
+      : `${pct < 40 ? "Only " : ""}${pct}% of fans picked ${label}. If you're right, that's +${pts} points right now.`,
+  stakesHow: "The fewer fans with you, the more points.",
+  resultWhen: (when: string) => `Picks lock ${when}. Result after the episode.`,
+  saveWa: "Send on WhatsApp",
+  waText: (title: string, label: string, url: string) => `My call: ${label} (${title}). What's yours? ${url}`,
+  remindResult: "Remind me of the result",
+  nextPick: (left: number) => `Make your next pick (${left} left)`,
 };
 
 export function copy(lang: Lang) {

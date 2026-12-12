@@ -137,6 +137,20 @@ export async function reloginWithGoogle() {
 }
 
 // Google Calendar link that reminds you an hour before a pick locks.
+// Calendar reminder about a day after a pick locks, when the result is usually in.
+export function resultReminderUrl(title: string, label: string, lockAtIso: string, pageUrl: string): string {
+  const start = new Date(new Date(lockAtIso).getTime() + 26 * 60 * 60 * 1000);
+  const end = new Date(start.getTime() + 15 * 60 * 1000);
+  const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: `Andaaza result: ${title}`,
+    dates: `${fmt(start)}/${fmt(end)}`,
+    details: `Your pick: ${label}. See if you called it: ${pageUrl}`,
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
 export function reminderUrl(title: string, lockAtIso: string, pageUrl: string): string {
   const lock = new Date(lockAtIso).getTime();
   const start = new Date(lock - 60 * 60 * 1000);

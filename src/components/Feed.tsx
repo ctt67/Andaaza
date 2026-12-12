@@ -7,7 +7,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { copy, langFor } from "@/lib/copy";
 import { MIN_SAMPLE, formatIST, initials, isLocked, type GameEvent, type Season } from "@/lib/types";
 import ShareButtons from "@/components/ShareButtons";
-import { IMPORT_KEY, reminderUrl, signInWithGoogle, track } from "@/lib/client-actions";
+import { IMPORT_KEY, reminderUrl, resultReminderUrl, signInWithGoogle, track } from "@/lib/client-actions";
 
 type Props = {
   events: GameEvent[];
@@ -845,20 +845,68 @@ export default function Feed({ events, seasons, displayName, challenger, initial
               <div className="space-y-2.5 px-1 text-sm leading-relaxed text-muted">
                 {changed === event.id && <p className="font-semibold text-marigold">Pick changed</p>}
 
+                {myPick && !locked && event.status === "open" &&
+                  (() => {
+                    // What's at stake: points shrink the more fans share the call (50 + 50 x share not with you).
+                    const label = event.options.find((o) => o.id === myPick.option_id)?.label ?? "";
+                    const share = othersTotal > 0 ? othersFor(myPick.option_id) / othersTotal : 0;
+                    const pts = 50 + Math.round(50 * (1 - share));
+                    const pctShown = othersTotal > 0 ? Math.round(share * 100) : null;
+                    const page = season ? `${origin}/play/${season.slug}` : origin;
+                    return (
+                      <div className="space-y-2.5 rounded-[18px] bg-violet-3/60 p-3.5">
+                        <p className="font-display text-[1.05rem] font-bold leading-snug text-ink">
+                          {tc.stakes(pctShown, label, pts)}
+                        </p>
+                        <p className="text-xs">
+                          {tc.resultWhen(formatIST(event.lock_at))} {tc.stakesHow}
+                        </p>
+                        {origin && (
+                          <div className="flex flex-wrap gap-2 pt-0.5">
+                            <a
+                              href={`https://wa.me/?text=${encodeURIComponent(tc.waText(event.title, label, `${page}?s=wa`))}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => track("pick_wa", { event: event.id })}
+                              className="rounded-full bg-[#25D366] px-3.5 py-2 text-sm font-bold text-[#0b2e17]"
+                            >
+                              {tc.saveWa}
+                            </a>
+                            <a
+                              href={resultReminderUrl(event.title, label, event.lock_at, page)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => track("remind_result", { event: event.id })}
+                              className="rounded-full border border-marigold/70 px-3.5 py-2 text-sm font-bold text-marigold"
+                            >
+                              {tc.remindResult}
+                            </a>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+
                 {justPicked === event.id &&
                   (() => {
-                    const next = visible.find((e) => e.id !== event.id && !isLocked(e) && !mine[e.id]);
+                    const open = visible.filter((e) => e.id !== event.id && !isLocked(e) && !mine[e.id]);
+                    const next = open[0];
                     return next ? (
                       <a
                         href={`#e-${next.id}`}
-                        onClick={() => {
+                        onClick={(ev) => {
+                          ev.preventDefault();
+                          document.getElementById(`e-${next.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
                           setJustPicked(null);
                           track("next_pick", { from: event.id });
                         }}
-                        className="flex items-center justify-between gap-3 rounded-[16px] bg-ink px-4 py-3 font-display font-bold text-violet"
+                        className="flex items-center justify-between gap-3 rounded-[18px] bg-marigold px-4 py-4 font-display text-lg font-extrabold text-violet shadow-[0_8px_24px_rgba(255,182,39,0.25)]"
                       >
-                        <span className="min-w-0 truncate">Next: {next.title}</span>
-                        <span aria-hidden>↓</span>
+                        <span className="min-w-0">
+                          <span className="block">{tc.nextPick(open.length)}</span>
+                          <span className="block truncate text-sm font-bold opacity-75">{next.title}</span>
+                        </span>
+                        <span aria-hidden className="text-2xl">↓</span>
                       </a>
                     ) : (
                       <p className="font-semibold text-ink">
@@ -869,7 +917,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
 
                 {myPick && !signedIn && <p>{tc.guestPickNote}</p>}
 
-                {myPick && signedIn && (
+                {myPick && signedIn && locked && (
                   <p>
                     {enough ? (
                       <>
