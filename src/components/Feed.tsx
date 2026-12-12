@@ -147,6 +147,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [adult, setAdult] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [origin, setOrigin] = useState("");
   const [changed, setChanged] = useState<string | null>(null);
   const [justPicked, setJustPicked] = useState<string | null>(null);
@@ -1021,13 +1022,35 @@ export default function Feed({ events, seasons, displayName, challenger, initial
         </section>
       )}
 
-      {ready && pickedCount > 0 && !signedIn && reveal.length === 0 && (
+      {ready && pickedCount > 0 && !signedIn && reveal.length === 0 && !sheetOpen && (
+        <>
+          {/* Collapsed: one line, so the next pick stays visible. Tap to open the full sign-in panel. */}
+          <div className="h-20" aria-hidden />
+          <button
+            onClick={() => {
+              setSheetOpen(true);
+              track("kaccha_bar_open", { picks: pickedCount });
+            }}
+            className="fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-[34rem] items-center justify-between gap-3 rounded-t-[22px] bg-marigold px-5 py-3.5 text-left text-violet shadow-[0_-8px_28px_rgba(20,8,50,0.4)]"
+          >
+            <span className="font-display text-base font-extrabold leading-tight">{t.sheetTitle(pickedCount !== 1)}</span>
+            <span className="shrink-0 rounded-full bg-violet px-3 py-1.5 text-sm font-bold text-ink">{t.sheetButton.split(" ").slice(0, 3).join(" ")}</span>
+          </button>
+        </>
+      )}
+
+      {ready && pickedCount > 0 && !signedIn && reveal.length === 0 && sheetOpen && (
         <>
           <div className="h-60" aria-hidden />
           <section className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[34rem] space-y-3 rounded-t-[28px] bg-marigold px-6 pb-6 pt-5 text-violet shadow-[0_-12px_40px_rgba(20,8,50,0.45)]">
-            <h2 className="font-display text-[1.45rem] font-extrabold leading-tight tracking-[-0.02em]">
-              {t.sheetTitle(pickedCount !== 1)}
-            </h2>
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="font-display text-[1.45rem] font-extrabold leading-tight tracking-[-0.02em]">
+                {t.sheetTitle(pickedCount !== 1)}
+              </h2>
+              <button onClick={() => setSheetOpen(false)} aria-label="Close" className="-mr-2 shrink-0 px-2 text-2xl font-bold leading-none">
+                ×
+              </button>
+            </div>
             <p className="text-sm font-medium leading-snug">
               {t.sheetBody(pickedCount !== 1, myWinnerLabel)}
             </p>
