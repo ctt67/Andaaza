@@ -34,8 +34,10 @@ export async function GET(request: Request) {
   try {
     const a = await guest();
     // a guest pick that must survive the upgrade
-    const { data: ev } = await admin.from("events").select("id, options(id)").eq("status", "open").neq("kind", "poll").gt("lock_at", new Date().toISOString()).limit(1).single();
-    const optId = (ev as { options: { id: string }[] }).options[0].id;
+    const { data: ev, error: evErr } = await admin.from("events").select("id").eq("status", "open").neq("kind", "poll").gt("lock_at", new Date().toISOString()).limit(1).single();
+    if (evErr || !ev) throw new Error("no open event: " + evErr?.message);
+    const { data: opt } = await admin.from("options").select("id").eq("event_id", ev.id).limit(1).single();
+    const optId = opt!.id;
     const { error: pickErr } = await a.c.from("picks").insert({ user_id: a.id, event_id: ev!.id, option_id: optId });
     out.a_guest_pick = pickErr ? pickErr.message : "ok";
     out.a_signup = await signup(a.token, { username: base, password: "pass-123456", email: "test@example.com", adult: true });
