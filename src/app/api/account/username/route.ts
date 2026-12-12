@@ -29,7 +29,10 @@ export async function POST(request: Request) {
   if (authError || !user) return NextResponse.json({ error: "Your session expired. Refresh and try again." }, { status: 401 });
   if (!user.is_anonymous) return NextResponse.json({ error: "You're already signed in." }, { status: 400 });
 
-  // Uniqueness is enforced by the login address (lowercased) and the profiles index.
+  const { data: taken, error: takenError } = await db.rpc("username_taken", { p_username: username });
+  if (takenError) console.error("username_taken:", takenError.message);
+  if (taken) return NextResponse.json({ error: "That username is taken." }, { status: 409 });
+
   const { error: updateError } = await db.auth.admin.updateUserById(user.id, {
     email: loginEmail(username),
     password,
@@ -37,7 +40,11 @@ export async function POST(request: Request) {
     user_metadata: { username },
   });
   if (updateError) {
-    const msg = /already|exists|registered/i.test(updateError.message) ? "That username is taken." : "Couldn't save that. Try again.";
+    // Two people grabbing the same name at the same moment: the login address is unique, so the second one lands here.
+    const code = (updateError as { code?: string }).code ?? "";
+    const msg = /email_exists|already|exists|registered|duplicate|unique/i.test(`${code} ${updateError.message}`)
+      ? "That username is taken."
+      : "Couldn't save that. Try again.";
     console.error("username signup:", updateError.message);
     return NextResponse.json({ error: msg }, { status: /taken/.test(msg) ? 409 : 500 });
   }

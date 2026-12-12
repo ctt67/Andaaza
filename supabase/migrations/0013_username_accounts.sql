@@ -27,3 +27,21 @@ begin
     execute def;
   end if;
 end $$;
+
+-- Only the server sets username and contact_email; players can create their own profile with the other columns.
+revoke insert on public.profiles from authenticated, anon;
+grant insert (id, display_name, adult_confirmed, email_opt_out, created_at) on public.profiles to authenticated;
+
+-- Server-side check so a taken name gets a clear message.
+create or replace function public.username_taken(p_username text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (select 1 from auth.users where lower(email) = lower(p_username) || '@u.andaaza.in')
+      or exists (select 1 from public.profiles where lower(username) = lower(p_username))
+$$;
+revoke execute on function public.username_taken(text) from public, anon, authenticated;
+grant execute on function public.username_taken(text) to service_role;
