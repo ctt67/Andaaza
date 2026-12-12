@@ -37,6 +37,19 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" className={`${bricolage.variable} ${figtree.variable}`}>
       <body className="min-h-dvh antialiased">
+        {/* Tells Google the site name to show above results, instead of the bare domain. */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "WebSite",
+              name: "Andaaza",
+              alternateName: ["andaaza.in", "Andaaza Bigg Boss predictions"],
+              url: `${siteUrl()}/`,
+            }),
+          }}
+        />
         <div className="mx-auto flex min-h-dvh max-w-[34rem] flex-col px-5">
           <nav className="flex items-center justify-between pb-2 pt-5">
             <Link
