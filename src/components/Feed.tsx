@@ -381,6 +381,15 @@ export default function Feed({ events, seasons, displayName, challenger, initial
 
   // Poll votes don't count as picks: they never score, so they shouldn't trigger "make it pakka".
   const pickedCount = Object.keys(mine).filter((id) => !pollIds.has(id)).length;
+  // Points a guest's open picks would earn if right, as the crowd stands now (guest picks aren't in the crowd).
+  const atStake = visible.reduce((sum, e) => {
+    const p = mine[e.id];
+    if (!p || isLocked(e) || e.status !== "open") return sum;
+    const counts = crowd[e.id] ?? {};
+    const total = Object.values(counts).reduce((a, b) => a + b, 0);
+    const share = total > 0 ? (counts[p.option_id] ?? 0) / total : 0;
+    return sum + 50 + Math.round(50 * (1 - share));
+  }, 0);
   const tabPolls = polls.filter((p) => tab === "all" || p.season_id === tab);
   const todayPolls = tabPolls.filter((p) => !isLocked(p));
   const pastPolls = tabPolls.filter((p) => isLocked(p));
@@ -856,7 +865,23 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                     const page = season ? `${origin}/play/${season.slug}` : origin;
                     return (
                       <div className="space-y-1.5">
-                        <p className="font-semibold text-ink">{tc.stakes(pctShown, label, pts)}</p>
+                        <p className="font-semibold text-ink">
+                          {tc.stakes(pctShown, label, pts)}
+                          {!signedIn && (
+                            <>
+                              {" "}
+                              <button
+                                onClick={() => {
+                                  setSheetOpen(true);
+                                  track("stakes_signin", { event: event.id });
+                                }}
+                                className="font-bold text-marigold underline underline-offset-4"
+                              >
+                                {tc.stakesGuest}
+                              </button>
+                            </>
+                          )}
+                        </p>
                         {origin && (
                           <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold">
                             <a
@@ -1027,7 +1052,9 @@ export default function Feed({ events, seasons, displayName, challenger, initial
             }}
             className="fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-[34rem] items-center justify-between gap-3 rounded-t-[22px] bg-marigold px-5 py-3.5 text-left text-violet shadow-[0_-8px_28px_rgba(20,8,50,0.4)]"
           >
-            <span className="font-display text-base font-extrabold leading-tight">{t.sheetTitle(pickedCount !== 1)}</span>
+            <span className="font-display text-base font-extrabold leading-tight">
+              {atStake > 0 ? t.barStakes(atStake) : t.sheetTitle(pickedCount !== 1)}
+            </span>
             <span className="shrink-0 rounded-full bg-violet px-3 py-1.5 text-sm font-bold text-ink">{t.sheetButton.split(" ").slice(0, 3).join(" ")}</span>
           </button>
         </>
@@ -1039,7 +1066,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
           <section className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[34rem] space-y-3 rounded-t-[28px] bg-marigold px-6 pb-6 pt-5 text-violet shadow-[0_-12px_40px_rgba(20,8,50,0.45)]">
             <div className="flex items-start justify-between gap-3">
               <h2 className="font-display text-[1.45rem] font-extrabold leading-tight tracking-[-0.02em]">
-                {t.sheetTitle(pickedCount !== 1)}
+                {atStake > 0 ? t.sheetStakes(atStake) : t.sheetTitle(pickedCount !== 1)}
               </h2>
               <button onClick={() => setSheetOpen(false)} aria-label="Close" className="-mr-2 shrink-0 px-2 text-2xl font-bold leading-none">
                 ×

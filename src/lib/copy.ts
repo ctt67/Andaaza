@@ -51,6 +51,9 @@ const HI = {
   waText: (title: string, label: string, url: string) => `Mera pick: ${label} (${title}). Tera? ${url}`,
   remindResult: "Remind me of the result",
   nextPick: (left: number) => `Next pick (${left} left)`,
+  stakesGuest: "Guest picks score 0. Sign in to keep it",
+  barStakes: (pts: number) => `+${pts} on the line. Guest picks score 0.`,
+  sheetStakes: (pts: number) => `Don't lose your +${pts}`,
 };
 
 const EN: typeof HI = {
@@ -93,6 +96,9 @@ const EN: typeof HI = {
   waText: (title: string, label: string, url: string) => `My pick: ${label} (${title}). Yours? ${url}`,
   remindResult: "Remind me of the result",
   nextPick: (left: number) => `Next pick (${left} left)`,
+  stakesGuest: "Guest picks score 0. Sign in to keep it",
+  barStakes: (pts: number) => `+${pts} on the line. Guest picks score 0.`,
+  sheetStakes: (pts: number) => `Don't lose your +${pts}`,
 };
 
 export function copy(lang: Lang) {
