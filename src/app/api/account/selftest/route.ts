@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/env";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, siteUrl } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { loginEmail } from "@/lib/username";
 
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     const { data: a, error: ae } = await anon.auth.signInAnonymously();
     steps.anon = ae ? ae.message : "ok";
     userId = a.user?.id;
-    const res = await fetch(new URL("/api/account/username", url.origin), {
+    const res = await fetch(new URL("/api/account/username", siteUrl()), {
       method: "POST",
       headers: { "content-type": "application/json", authorization: "Bearer " + (a.session?.access_token ?? "") },
       body: JSON.stringify({ username: name, password: "selftest-pass-123", email: "", adult: true }),
@@ -31,7 +31,7 @@ export async function GET(request: Request) {
     steps.is_anonymous = s.user?.is_anonymous;
     const { data: prof } = await admin.from("profiles").select("display_name,username").eq("id", userId!).maybeSingle();
     steps.profile = prof;
-    const dup = await fetch(new URL("/api/account/username", url.origin), {
+    const dup = await fetch(new URL("/api/account/username", siteUrl()), {
       method: "POST",
       headers: { "content-type": "application/json", authorization: "Bearer " + (a.session?.access_token ?? "") },
       body: JSON.stringify({ username: name, password: "x123456", email: "", adult: true }),
