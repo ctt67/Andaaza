@@ -855,21 +855,16 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                     const pctShown = othersTotal > 0 ? Math.round(share * 100) : null;
                     const page = season ? `${origin}/play/${season.slug}` : origin;
                     return (
-                      <div className="space-y-2.5 rounded-[18px] bg-violet-3/60 p-3.5">
-                        <p className="font-display text-[1.05rem] font-bold leading-snug text-ink">
-                          {tc.stakes(pctShown, label, pts)}
-                        </p>
-                        <p className="text-xs">
-                          {tc.resultWhen(formatIST(event.lock_at))} {tc.stakesHow}
-                        </p>
+                      <div className="space-y-1.5">
+                        <p className="font-semibold text-ink">{tc.stakes(pctShown, label, pts)}</p>
                         {origin && (
-                          <div className="flex flex-wrap gap-2 pt-0.5">
+                          <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold">
                             <a
                               href={`https://wa.me/?text=${encodeURIComponent(tc.waText(event.title, label, `${page}?s=wa`))}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={() => track("pick_wa", { event: event.id })}
-                              className="rounded-full bg-[#25D366] px-3.5 py-2 text-sm font-bold text-[#0b2e17]"
+                              className="text-marigold underline-offset-4 hover:underline"
                             >
                               {tc.saveWa}
                             </a>
@@ -878,11 +873,11 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={() => track("remind_result", { event: event.id })}
-                              className="rounded-full border border-marigold/70 px-3.5 py-2 text-sm font-bold text-marigold"
+                              className="text-marigold underline-offset-4 hover:underline"
                             >
                               {tc.remindResult}
                             </a>
-                          </div>
+                          </p>
                         )}
                       </div>
                     );
@@ -901,17 +896,16 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                           setJustPicked(null);
                           track("next_pick", { from: event.id });
                         }}
-                        className="flex items-center justify-between gap-3 rounded-[18px] bg-marigold px-4 py-4 font-display text-lg font-extrabold text-violet shadow-[0_8px_24px_rgba(255,182,39,0.25)]"
+                        className="flex items-center justify-between gap-3 rounded-[16px] bg-ink px-4 py-3 font-display font-bold text-violet"
                       >
-                        <span className="min-w-0">
-                          <span className="block">{tc.nextPick(open.length)}</span>
-                          <span className="block truncate text-sm font-bold opacity-75">{next.title}</span>
+                        <span className="min-w-0 truncate">
+                          {tc.nextPick(open.length)}: {next.title}
                         </span>
-                        <span aria-hidden className="text-2xl">↓</span>
+                        <span aria-hidden>↓</span>
                       </a>
                     ) : (
                       <p className="font-semibold text-ink">
-                        Sab pick ho gaye. Result aate hi yahan dikhega{signedIn ? ", aur email bhi aayega" : ""}.
+                        All picked. Results show up here{signedIn ? " and in your email" : ""}.
                       </p>
                     );
                   })()}
@@ -980,7 +974,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
               {!locked && event.status === "open" && (
                 <p className="flex items-center justify-between gap-3 px-1 text-xs text-muted">
                   <span>Locks {formatIST(event.lock_at)}</span>
-                  {origin && (
+                  {origin && !myPick && (
                     <a
                       href={reminderUrl(event.title, event.lock_at, season ? `${origin}/play/${season.slug}` : origin)}
                       target="_blank"
