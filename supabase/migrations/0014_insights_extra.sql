@@ -1,0 +1,3 @@
+-- Applied 13 Dec 2026 via the Supabase connector. Second insights block for the admin insights page:
+-- retention after results, sign-in funnel by method, ad traffic, after-pick actions. Test accounts excluded.
+-- Full definition lives in the database (see public.insights_extra); recreate from there with pg_get_functiondef if needed.

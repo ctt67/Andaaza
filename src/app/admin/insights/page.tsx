@@ -42,6 +42,21 @@ type Insights = {
   recent: { name: string; src: string; is_guest: boolean | null; at: string; detail: string }[];
 };
 
+type Extra = {
+  retention: {
+    pickers_over_1_day: number; picked_on_2plus_days: number; with_result: number; with_result_over_1_day: number;
+    visited_after_result: number; picked_after_result: number; signed_in_with_result: number; signed_in_picked_after: number;
+    guest_with_result: number; guest_picked_after: number;
+  };
+  signin: {
+    bar_opened: number; stakes_tap: number; google_tap: number; inapp_block: number; open_chrome: number;
+    username_chosen: number; username_start: number; username_fail: number; done_google: number; done_username: number;
+    username_login: number; username_login_fail: number; new_username_accounts: number; with_results_email: number;
+  };
+  after_pick: { next_pick: number; whatsapp: number; result_reminder: number; poll_voters: number; picks_per_picker: number | null };
+  ad: { people: number; pickers: number; picks: number; tried_signin: number; signed_in: number };
+};
+
 const RANGES: Record<string, { label: string; since: () => Date }> = {
   launch: { label: "Since launch", since: () => new Date(LAUNCH) },
   today: {
@@ -74,6 +89,17 @@ const ACTION_NAMES: Record<string, string> = {
   inapp_copy: "Copied link for browser",
   picks_imported: "Picks carried into browser",
   name_change: "Changed their name",
+  kaccha_bar_open: "Opened the sign-in bar",
+  stakes_signin: "Tapped sign in on the points line",
+  username_choose: "Chose username sign-up",
+  username_signup_start: "Started username sign-up",
+  username_signup_fail: "Username sign-up failed",
+  username_login: "Logged in with username",
+  username_login_fail: "Username log-in failed",
+  next_pick: "Tapped Next pick",
+  pick_wa: "Shared a pick on WhatsApp",
+  remind_result: "Set a result reminder",
+  poll_vote: "Voted in the daily poll",
 };
 
 const FEED_NAMES: Record<string, string> = {
@@ -95,6 +121,17 @@ const FEED_NAMES: Record<string, string> = {
   inapp_copy: "Copied link for browser",
   picks_imported: "Carried picks over",
   name_change: "Changed name",
+  kaccha_bar_open: "Opened sign-in bar",
+  stakes_signin: "Tapped sign in on points line",
+  username_choose: "Chose username",
+  username_signup_start: "Started username sign-up",
+  username_signup_fail: "Username sign-up failed",
+  username_login: "Logged in with username",
+  username_login_fail: "Username log-in failed",
+  next_pick: "Tapped Next pick",
+  pick_wa: "Shared pick on WhatsApp",
+  remind_result: "Set result reminder",
+  poll_vote: "Voted in poll",
 };
 
 const n = (v: number | null | undefined) => Number(v ?? 0);
@@ -200,8 +237,13 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
   const range = rangeParam && RANGES[rangeParam] ? rangeParam : "launch";
   const since = RANGES[range].since();
 
-  const { data, error } = await supabaseAdmin().rpc("insights", { p_since: since.toISOString() });
+  const db = supabaseAdmin();
+  const [{ data, error }, { data: extraData }] = await Promise.all([
+    db.rpc("insights", { p_since: since.toISOString() }),
+    db.rpc("insights_extra", { p_since: since.toISOString() }),
+  ]);
   const d = data as Insights | null;
+  const x = extraData as Extra | null;
 
   if (error || !d) {
     return (
@@ -282,10 +324,94 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
         </div>
       </Card>
 
+      {x && (
+        <Card
+          title="Do they come back?"
+          note="All time, not the range above. A result means one of their picks was settled. Bar: 15-20% picking again after a result means build the full season; under 5% means no pull."
+        >
+          <div className="grid grid-cols-2 gap-2">
+            <Stat
+              value={pct(n(x.retention.picked_after_result), n(x.retention.with_result_over_1_day))}
+              label="Picked again after a result"
+              sub={`${n(x.retention.picked_after_result)} of ${n(x.retention.with_result_over_1_day)} with a result over a day old`}
+            />
+            <Stat
+              value={n(x.retention.visited_after_result)}
+              label="Visited after a result"
+              sub={`of ${n(x.retention.with_result)} with any result`}
+            />
+            <Stat
+              value={`${n(x.retention.signed_in_picked_after)} / ${n(x.retention.signed_in_with_result)}`}
+              label="Signed in: picked again"
+              sub="after a result"
+            />
+            <Stat
+              value={`${n(x.retention.guest_picked_after)} / ${n(x.retention.guest_with_result)}`}
+              label="Guests: picked again"
+              sub="after a result"
+            />
+            <Stat
+              value={pct(n(x.retention.picked_on_2plus_days), n(x.retention.pickers_over_1_day))}
+              label="Picked on 2+ days"
+              sub={`${n(x.retention.picked_on_2plus_days)} of ${n(x.retention.pickers_over_1_day)} pickers older than a day`}
+            />
+          </div>
+        </Card>
+      )}
+
+      {x && (
+        <Card title="Sign-in" note="People at each step in this range. Username sign-up works inside Instagram; Google needs a real browser.">
+          <div className="grid grid-cols-2 gap-2">
+            <Stat value={n(x.signin.done_username)} label="Signed up with username" sub={`${n(x.signin.new_username_accounts)} new username accounts`} />
+            <Stat value={n(x.signin.done_google)} label="Signed in with Google" sub={`${pct(n(x.signin.done_google), n(x.signin.google_tap))} of Google taps`} />
+          </div>
+          <Table
+            head={["Step", "People"]}
+            rows={[
+              ["Opened the sign-in bar", n(x.signin.bar_opened)],
+              ["Tapped sign in on the points line", n(x.signin.stakes_tap)],
+              ["Tapped Google", n(x.signin.google_tap)],
+              ["Hit the app-browser block", n(x.signin.inapp_block)],
+              ["Opened Chrome or copied the link", n(x.signin.open_chrome)],
+              ["Chose username (outside app browsers)", n(x.signin.username_chosen)],
+              ["Started username sign-up", n(x.signin.username_start)],
+              ["Username sign-up failed", n(x.signin.username_fail)],
+              ["Finished username sign-up", n(x.signin.done_username)],
+              ["Logged in with username", n(x.signin.username_login)],
+              ["Username log-in failed", n(x.signin.username_login_fail)],
+              ["Username accounts with a results email (all time)", n(x.signin.with_results_email)],
+            ]}
+          />
+        </Card>
+      )}
+
+      {x && (
+        <Card title="Instagram ad" note="Visitors whose first visit came from the ad link (?s=ig_ad), in this range.">
+          <div className="grid grid-cols-2 gap-2">
+            <Stat value={n(x.ad.people)} label="Ad visitors" />
+            <Stat value={n(x.ad.pickers)} label="Made a pick" sub={`${pct(n(x.ad.pickers), n(x.ad.people))} of ad visitors, ${n(x.ad.picks)} picks`} />
+            <Stat value={n(x.ad.tried_signin)} label="Tried to sign in" sub={`${pct(n(x.ad.tried_signin), n(x.ad.pickers))} of ad pickers`} />
+            <Stat value={n(x.ad.signed_in)} label="Signed in" sub={`${pct(n(x.ad.signed_in), n(x.ad.tried_signin))} of those who tried`} />
+          </div>
+        </Card>
+      )}
+
+      {x && (
+        <Card title="After a pick" note="People in this range.">
+          <div className="grid grid-cols-2 gap-2">
+            <Stat value={x.after_pick.picks_per_picker ?? 0} label="Picks per picker" sub="including changed picks" />
+            <Stat value={n(x.after_pick.next_pick)} label="Tapped Next pick" />
+            <Stat value={n(x.after_pick.whatsapp)} label="Shared a pick on WhatsApp" />
+            <Stat value={n(x.after_pick.result_reminder)} label="Set a result reminder" />
+            <Stat value={n(x.after_pick.poll_voters)} label="Voted in the daily poll" />
+          </div>
+        </Card>
+      )}
+
       <div className="grid grid-cols-2 gap-2">
         <Stat value={n(d.visitors)} label="Visitors" sub={`${n(d.new_visitors)} new, ${n(d.mobile_share)}% on phones`} />
         <Stat value={n(d.picks)} label="Picks made" sub={`by ${pickers} people`} />
-        <Stat value={n(d.new_accounts)} label="New Google accounts" sub={`${pct(n(d.signins), n(d.signin_clicks))} of sign-in taps finish`} />
+        <Stat value={n(d.new_accounts)} label="New accounts" sub={`${pct(n(d.signins), n(d.signin_clicks))} of sign-in taps finish`} />
         <Stat value={n(d.returning)} label="Came back another day" sub={pct(n(d.returning), n(d.visitors)) + " of visitors"} />
         <Stat value={n(d.shares)} label="Share taps" sub={`by ${n(d.sharers)} people`} />
         <Stat value={n(d.share_visits)} label="Visits from shared links" sub={`${perSharer} per sharer`} />
