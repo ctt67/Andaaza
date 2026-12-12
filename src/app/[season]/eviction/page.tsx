@@ -18,12 +18,30 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!d) return {};
   const n = d.season.name;
   const e = d.evictionEvent;
-  const title = `${n} Eviction This Week: Who Will Be Evicted? (Fan Prediction)`;
-  const description = e
-    ? `Who will be eliminated from ${n} this week? Nominated: ${e.options.map((o) => o.label).join(", ")}. Lock your eviction pick before ${istDate(e.lock_at)} and see how fans called it.`
-    : `Predict who gets evicted from ${n} each week, before the episode airs.`;
+  // Titles under ~60 characters in the searcher's own words; live fan numbers in the description.
+  const t = e ? total(d.crowd, e.id) : 0;
+  const shares = e
+    ? e.options
+        .map((o) => ({ label: o.label, pct: t ? Math.round(((d.crowd[e.id]?.[o.id] ?? 0) * 100) / t) : 0 }))
+        .sort((a, b) => b.pct - a.pct)
+    : [];
+  const out = e && e.status === "settled" ? e.options.filter((o) => e.winners.includes(o.id)).map((o) => o.label) : [];
+  let title: string;
+  let description: string;
+  if (e && out.length) {
+    const called = shares.filter((r) => out.includes(r.label)).reduce((s, r) => s + r.pct, 0);
+    title = `Who Got Evicted From ${n}? ${out.join(" and ")} Out`;
+    description = `${out.join(" and ")} ${out.length > 1 ? "were" : "was"} evicted from ${n}.${t >= 5 ? ` ${called}% of Andaaza fans called it.` : ""} Predict the next eviction free and see if you beat the crowd.`;
+  } else if (e) {
+    title = `Who Will Be Evicted From ${n} This Week? Fan Vote`;
+    const lead = t >= 5 && shares[0] ? ` Fans say ${shares[0].label} goes (${shares[0].pct}% of picks).` : "";
+    description = `Nominated: ${e.options.map((o) => o.label).join(", ")}.${lead} Make your eviction pick free, then see who called it right.`;
+  } else {
+    title = `${n} Eviction This Week: Fan Prediction`;
+    description = `Predict who gets evicted from ${n} each week, before the episode airs. Free, no betting.`;
+  }
   return {
-    title: { absolute: `${title} | Andaaza` },
+    title: { absolute: title },
     description,
     alternates: { canonical: `/${slug}/eviction` },
     openGraph: { title, description, url: `/${slug}/eviction` },

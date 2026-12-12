@@ -19,13 +19,21 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const n = d.season.name;
   const done = d.winnerEvent?.status === "settled";
   const winner = d.winnerEvent?.options.find((o) => d.winnerEvent!.winners.includes(o.id))?.label;
-  const top = d.contestants.find((c) => c.rank === 1);
-  const title = done && winner ? `Who Won ${n}? ${winner} Is the Winner` : `Who Will Win ${n}? Winner Prediction and Fan Poll`;
+  const finale = d.winnerEvent
+    ? new Date(d.winnerEvent.lock_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })
+    : "";
+  const ranked = [...d.contestants].filter((c) => c.backers > 0).sort((a, b) => b.backers - a.backers);
+  const live = d.armyTotal >= 5 && ranked[0]
+    ? `${ranked[0].name} leads with ${ranked[0].backersPct}% of fan picks${ranked[1] ? `, ${ranked[1].name} ${ranked[1].backersPct}%` : ""}. `
+    : "";
+  const title = done && winner
+    ? `Who Won ${n}? ${winner} Is the Winner`
+    : `Who Will Win ${n}? Live Fan Vote${finale && !done ? `, Finale ${finale}` : ""}`;
   const description = done && winner
     ? `${winner} won ${n}. See who fans backed to win, how many called it, and the runner-up.`
-    : `Who will win ${n}? Live fan count of who fans are backing for the trophy${top && d.armyTotal ? `: ${top.name} leads with ${top.backersPct}%` : ""}. Lock your winner pick before the finale.`;
+    : `${live}Pick your ${n} winner free before the finale${finale ? ` on ${finale}` : ""} and see if you called it. No money, no betting.`;
   return {
-    title: { absolute: `${title} | Andaaza` },
+    title: { absolute: title },
     description,
     alternates: { canonical: `/${slug}/winner` },
     openGraph: { title, description, url: `/${slug}/winner` },

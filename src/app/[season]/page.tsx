@@ -29,15 +29,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!season) return {};
   const kinds = new Set((await getEvents(publicClient(), season.id)).map((e) => e.kind));
   const title = kinds.has("winner")
-    ? `${season.name} Predictions: Winner, Eviction and Live Fan Poll`
-    : `${season.name} Predictions: This Week's Fan Poll`;
+    ? `${season.name} Winner Prediction and Eviction Fan Vote`
+    : `${season.name} Winner Prediction: Fan Vote and Vote-Outs`;
   const f = factsFor(season.slug);
   const facts = f ? ` Hosted by ${f.host}${f.finale ? `, finale ${f.finale.replace(/ \(.*\)$/, "")}` : ""}.` : "";
   const description = kinds.has("winner")
     ? `Who will win ${season.name}? See who fans are backing to win, predict this week's eviction and check who called past results.${facts}`
     : `Predict ${season.name} before each episode airs: tasks, vote-outs and which gang wins. See what other fans picked.${facts}`;
   return {
-    title: { absolute: `${title} | Andaaza` },
+    title: { absolute: title },
     description,
     alternates: { canonical: `/${season.slug}` },
     openGraph: { title, description, url: `/${season.slug}` },
