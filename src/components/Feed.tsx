@@ -804,8 +804,12 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                         </span>
                         <span className="relative text-sm font-bold opacity-85">
                           {winner
-                            ? "Result"
-                            : showSplit
+                            ? selected
+                              ? "You called it"
+                              : "Result"
+                            : selected && event.status === "settled"
+                              ? "Missed"
+                              : showSplit
                               ? `${pct}% / ${n} ${n === 1 ? "fan" : "fans"}`
                               : locked
                                 ? " "
@@ -837,7 +841,10 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                           <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                             {stamp}
                             {winner && (
-                              <span className="text-xs font-bold text-marigold">{pakka ? "You called it" : "Result"}</span>
+                              <span className="text-xs font-bold text-marigold">{selected ? "You called it" : "Result"}</span>
+                            )}
+                            {selected && !winner && event.status === "settled" && (
+                              <span className="text-xs font-bold opacity-80">Missed</span>
                             )}
                           </span>
                         )}
@@ -941,7 +948,28 @@ export default function Feed({ events, seasons, displayName, challenger, initial
 
                 {myPick && !signedIn && <p>{tc.guestPickNote}</p>}
 
-                {myPick && signedIn && locked && (
+                {myPick && event.status === "settled" &&
+                  (() => {
+                    // Finished pick: say how it went, not how many fans picked it.
+                    const called = event.winners.includes(myPick.option_id);
+                    const winnerLabels = event.options.filter((o) => event.winners.includes(o.id)).map((o) => o.label).join(" and ");
+                    const right = event.winners.reduce((sum, id) => sum + othersFor(id), 0);
+                    return (
+                      <p>
+                        {called ? (
+                          <strong className="text-marigold">You called it.</strong>
+                        ) : (
+                          <>
+                            <strong className="text-ink">Missed.</strong> It was {winnerLabels}.
+                          </>
+                        )}{" "}
+                        {othersTotal > 0 &&
+                          `${right} of ${othersTotal} other ${othersTotal === 1 ? "fan" : "fans"} got it right.`}
+                      </p>
+                    );
+                  })()}
+
+                {myPick && signedIn && locked && event.status !== "settled" && (
                   <p>
                     {enough ? (
                       <>
