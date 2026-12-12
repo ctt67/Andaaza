@@ -6,10 +6,12 @@ import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { signInWithGoogle, track } from "@/lib/client-actions";
+import UsernameAuth from "@/components/UsernameAuth";
 
 export function SignInCard({ next, title, body }: { next: string; title: string; body: string }) {
   const [adult, setAdult] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [useUsername, setUseUsername] = useState(false);
 
   async function go() {
     if (!adult) {
@@ -41,12 +43,26 @@ export function SignInCard({ next, title, body }: { next: string; title: string;
         </span>
       </label>
       {error && <p className="text-sm font-semibold">{error}</p>}
-      <button
-        onClick={go}
-        className="w-full rounded-full bg-violet px-5 py-3.5 font-display text-lg font-bold text-ink"
-      >
-        Continue with Google
-      </button>
+      {useUsername ? (
+        <>
+          <UsernameAuth adult={adult} />
+          <button onClick={() => setUseUsername(false)} className="w-full text-sm font-semibold underline underline-offset-4">
+            Use Google instead
+          </button>
+        </>
+      ) : (
+        <>
+          <button
+            onClick={go}
+            className="w-full rounded-full bg-violet px-5 py-3.5 font-display text-lg font-bold text-ink"
+          >
+            Continue with Google
+          </button>
+          <button onClick={() => setUseUsername(true)} className="w-full text-sm font-bold underline underline-offset-4">
+            Or use a username
+          </button>
+        </>
+      )}
     </section>
   );
 }

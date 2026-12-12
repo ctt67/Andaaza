@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { firstSource, IN_APP_EVENT, inAppBrowser, track } from "@/lib/client-actions";
+import UsernameAuth from "@/components/UsernameAuth";
 
 // When sign-in is tapped inside an app's built-in browser, explain why and hand the player to a real browser,
 // carrying their guest picks in the link so they don't have to pick again.
@@ -66,21 +67,24 @@ export default function InAppSheet() {
       onClick={() => setOpen(false)}
     >
       <div
-        className="w-full max-w-[30rem] space-y-4 rounded-[28px] bg-marigold p-6 text-violet"
+        className="max-h-[92dvh] w-full max-w-[30rem] space-y-4 overflow-y-auto rounded-[28px] bg-marigold p-6 text-violet"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="font-display text-[1.5rem] font-extrabold leading-tight tracking-[-0.02em]">
-          Open in {os === "ios" ? "Safari" : "Chrome"} to sign in
+          Save your picks
         </h2>
         <p className="text-sm font-medium leading-snug">
-          Google doesn&apos;t allow sign-in inside this app&apos;s browser. Open Andaaza in your phone&apos;s browser and
-          your picks come with you.
+          Pick a username. Works right here, your picks stay with you.
+        </p>
+        <UsernameAuth />
+        <p className="border-t border-violet/20 pt-3 text-sm font-medium leading-snug">
+          Prefer Google? It doesn&apos;t work inside this app, so open Andaaza in {os === "ios" ? "Safari" : "Chrome"}.
         </p>
         {os === "android" ? (
           <a
             href={intent}
             onClick={() => track("inapp_open", { os: "android" })}
-            className="block w-full rounded-full bg-violet px-5 py-3.5 text-center font-display text-lg font-bold text-ink"
+            className="block w-full rounded-full border-2 border-violet px-5 py-3 text-center font-display text-base font-bold"
           >
             Open in Chrome
           </a>

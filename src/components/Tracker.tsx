@@ -42,8 +42,9 @@ export default function Tracker() {
       return;
     }
     if (params.get("signed_in") === "1") {
-      track("signin_done", { path: pathname.slice(0, 120) });
+      track("signin_done", { path: pathname.slice(0, 120), method: params.get("method") ?? "google" });
       params.delete("signed_in");
+      params.delete("method");
       const q = params.toString();
       window.history.replaceState(null, "", `${pathname}${q ? `?${q}` : ""}${window.location.hash}`);
     }

@@ -7,7 +7,8 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { copy, langFor } from "@/lib/copy";
 import { MIN_SAMPLE, formatIST, initials, isLocked, type GameEvent, type Season } from "@/lib/types";
 import ShareButtons from "@/components/ShareButtons";
-import { IMPORT_KEY, reminderUrl, resultReminderUrl, signInWithGoogle, track } from "@/lib/client-actions";
+import { IMPORT_KEY, inAppBrowser, reminderUrl, resultReminderUrl, signInWithGoogle, track } from "@/lib/client-actions";
+import UsernameAuth from "@/components/UsernameAuth";
 
 type Props = {
   events: GameEvent[];
@@ -148,6 +149,9 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   const [error, setError] = useState<string | null>(null);
   const [adult, setAdult] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [useUsername, setUseUsername] = useState(false);
+  const [inApp, setInApp] = useState(false);
+  useEffect(() => setInApp(!!inAppBrowser()), []);
   const [origin, setOrigin] = useState("");
   const [changed, setChanged] = useState<string | null>(null);
   const [justPicked, setJustPicked] = useState<string | null>(null);
@@ -1063,7 +1067,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
       {ready && pickedCount > 0 && !signedIn && reveal.length === 0 && sheetOpen && (
         <>
           <div className="h-60" aria-hidden />
-          <section className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[34rem] space-y-3 rounded-t-[28px] bg-marigold px-6 pb-6 pt-5 text-violet shadow-[0_-12px_40px_rgba(20,8,50,0.45)]">
+          <section className="fixed inset-x-0 bottom-0 z-20 mx-auto max-h-[88dvh] max-w-[34rem] space-y-3 overflow-y-auto rounded-t-[28px] bg-marigold px-6 pb-6 pt-5 text-violet shadow-[0_-12px_40px_rgba(20,8,50,0.45)]">
             <div className="flex items-start justify-between gap-3">
               <h2 className="font-display text-[1.45rem] font-extrabold leading-tight tracking-[-0.02em]">
                 {atStake > 0 ? t.sheetStakes(atStake) : t.sheetTitle(pickedCount !== 1)}
@@ -1090,9 +1094,30 @@ export default function Feed({ events, seasons, displayName, challenger, initial
               </span>
             </label>
             {error && <p className="text-sm font-bold text-rani">{error}</p>}
-            <button onClick={lockIn} className="w-full rounded-full bg-violet px-5 py-3.5 font-display text-lg font-bold text-ink">
-              {t.sheetButton}
-            </button>
+            {inApp || useUsername ? (
+              <>
+                {/* Inside Instagram and other app browsers Google sign-in is blocked, so a username comes first. */}
+                <UsernameAuth adult={adult} />
+                <button onClick={inApp ? lockIn : () => setUseUsername(false)} className="w-full text-sm font-semibold opacity-80 underline underline-offset-4">
+                  {inApp ? "Use Google instead (opens Chrome)" : "Use Google instead"}
+                </button>
+              </>
+            ) : (
+              <>
+                <button onClick={lockIn} className="w-full rounded-full bg-violet px-5 py-3.5 font-display text-lg font-bold text-ink">
+                  {t.sheetButton}
+                </button>
+                <button
+                  onClick={() => {
+                    setUseUsername(true);
+                    track("username_choose", {});
+                  }}
+                  className="w-full text-sm font-bold underline underline-offset-4"
+                >
+                  Or pick a username
+                </button>
+              </>
+            )}
           </section>
         </>
       )}
