@@ -94,7 +94,7 @@ const BANDS = [
 function showTag(s?: Season): string {
   if (!s) return "";
   const words = (s.name || s.show_name || "").split(/\s+/).filter(Boolean);
-  const letters = words.filter((w) => !/^\d+$/.test(w)).map((w) => w[0]!.toUpperCase()).join("");
+  const letters = words.filter((w) => !/^\d+$/.test(w)).map((w) => (/^(telugu|tamil)$/i.test(w) ? w.slice(0, 2) : w[0]!).toUpperCase()).join("");
   const num = words.find((w) => /^\d+$/.test(w)) ?? "";
   return (letters + num).slice(0, 6);
 }
