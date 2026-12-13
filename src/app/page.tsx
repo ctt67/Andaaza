@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import HomeShows, { type HomeShow } from "@/components/HomeShows";
+import HomeShows, { type HomeQuestion, type HomeShow } from "@/components/HomeShows";
 import { BRAND } from "@/lib/brand";
 import { getEvents, getLiveSeasons } from "@/lib/game";
 import { getCrowd, publicClient } from "@/lib/seo";
@@ -97,14 +97,38 @@ export default async function Home() {
     };
   });
 
+  // The one question a first-time visitor answers right here: the lead show's next scored pick.
+  const lead = cards[0];
+  const pool = (lead?.open ?? []).filter((e) => e.kind !== "poll" && e.options.length >= 2 && e.options.length <= 8);
+  const q = pool.find((e) => e.options.length >= 4) ?? pool[0];
+  const question: HomeQuestion | null =
+    lead && q
+      ? (() => {
+          const counts = crowd[q.id] ?? {};
+          const total = Object.values(counts).reduce((t, n) => t + n, 0);
+          return {
+            slug: lead.season.slug,
+            show: lead.season.name,
+            eventId: q.id,
+            title: q.title,
+            locks: formatIST(q.lock_at),
+            options: q.options.map((o) => ({
+              id: o.id,
+              label: o.label,
+              pays: 50 + Math.round(50 * (1 - (total > 0 ? (counts[o.id] ?? 0) / total : 0))),
+            })),
+          };
+        })()
+      : null;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <header className="space-y-2 pt-2">
-        <h1 className="font-display text-[2.6rem] font-extrabold leading-[0.9] tracking-[-0.045em]">Call it before it airs.</h1>
-        <p className="max-w-[36ch] leading-snug text-muted">Predict evictions, tasks and winners. Picks lock before the episode.</p>
+        <h1 className="font-display text-[2.3rem] font-extrabold leading-[0.9] tracking-[-0.045em]">Call it before it airs.</h1>
+        <p className="max-w-[36ch] text-[0.95rem] leading-snug text-muted">Guess what happens on your show. Get points when you&apos;re right. Free, no betting.</p>
       </header>
 
-      <HomeShows shows={shows} />
+      <HomeShows shows={shows} question={question} />
     </div>
   );
 }

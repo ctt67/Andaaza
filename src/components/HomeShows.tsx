@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { track } from "@/lib/client-actions";
 
 export type HomeShow = {
@@ -49,29 +49,25 @@ function Sheet({ onClose, children, label }: { onClose: () => void; children: Re
   );
 }
 
-export default function HomeShows({ shows }: { shows: HomeShow[] }) {
-  const rail = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState(0);
+export type HomeQuestion = {
+  slug: string;
+  show: string;
+  eventId: string;
+  title: string;
+  locks: string;
+  options: { id: string; label: string; pays: number }[];
+};
+
+const TILE_COLORS = ["#e5007d", "#7b3ff2", "#0d8a79", "#d9650a", "#2563eb", "#be185d", "#0e7490", "#9333ea"];
+
+function initials(label: string): string {
+  const w = label.trim().split(/\s+/);
+  return (w.length > 1 ? w[0]![0]! + w[w.length - 1]![0]! : label.slice(0, 2)).toUpperCase();
+}
+
+export default function HomeShows({ shows, question }: { shows: HomeShow[]; question?: HomeQuestion | null }) {
   const [open, setOpen] = useState<HomeShow | null>(null);
   const [how, setHow] = useState(false);
-
-  useEffect(() => {
-    const el = rail.current;
-    if (!el) return;
-    const onScroll = () => {
-      const w = el.firstElementChild instanceof HTMLElement ? el.firstElementChild.offsetWidth + 12 : el.clientWidth;
-      setAt(Math.min(shows.length - 1, Math.round(el.scrollLeft / w)));
-    };
-    el.addEventListener("scroll", onScroll, { passive: true });
-    return () => el.removeEventListener("scroll", onScroll);
-  }, [shows.length]);
-
-  function go(i: number) {
-    const el = rail.current;
-    const card = el?.children[i] as HTMLElement | undefined;
-    if (!el || !card) return;
-    el.scrollTo({ left: card.offsetLeft - el.offsetLeft, behavior: "smooth" });
-  }
 
   function openShow(s: HomeShow) {
     setOpen(s);
@@ -80,74 +76,68 @@ export default function HomeShows({ shows }: { shows: HomeShow[] }) {
 
   return (
     <>
-      <section aria-label="Live shows" className="space-y-3">
-        <div
-          ref={rail}
-          className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
+      {question && (
+        <section aria-label="Today's pick" className="overflow-hidden rounded-[28px] bg-[#fbf4ff] text-[#1c1042]">
+          <div className="relative overflow-hidden px-5 pb-4 pt-4 text-white" style={{ background: BANDS[0] }}>
+            <span
+              aria-hidden
+              className="pointer-events-none absolute -right-3 -top-7 select-none font-display text-[7.5rem] font-extrabold leading-none tracking-[-0.06em] text-white/15"
+            >
+              {tag(question.show)}
+            </span>
+            <span className="relative flex items-center justify-between gap-3 text-xs font-bold">
+              <span>{question.show}</span>
+              <span className="rounded-full bg-black/25 px-2 py-0.5">Locks {question.locks}</span>
+            </span>
+            <h2 className="relative mt-1.5 font-display text-[1.75rem] font-extrabold leading-[1.02] tracking-[-0.03em]">{question.title}</h2>
+          </div>
+          <p className="px-5 pt-3 text-sm font-bold">Tap your answer. Points if you&apos;re right.</p>
+          <div className={`grid gap-2.5 p-4 pt-2.5 grid-cols-2`}>
+            {question.options.slice(0, 8).map((o, i) => (
+              <Link
+                key={o.id}
+                href={`/play/${question.slug}?import=${question.eventId}.${o.id}&s=home_q#e-${question.eventId}`}
+                onClick={() => track("home_pick", { show: question.slug })}
+                style={{ background: TILE_COLORS[i % TILE_COLORS.length] }}
+                className="relative flex min-h-[92px] flex-col justify-between overflow-hidden rounded-[20px] p-3 text-white transition-transform active:scale-[0.97]"
+              >
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute -bottom-2 -left-1 select-none font-display text-[4.8rem] font-extrabold leading-[0.8] tracking-[-0.07em] text-white/20"
+                >
+                  {initials(o.label)}
+                </span>
+                <span className="relative self-end rounded-full bg-black/25 px-2 py-0.5 font-display text-xs font-extrabold">+{o.pays}</span>
+                <span className="relative font-display text-[1.05rem] font-extrabold leading-tight">{o.label}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section aria-label="Live shows" className="space-y-2">
+        <h2 className="font-display text-lg font-bold">{question ? "More shows" : "Pick a show"}</h2>
+        <div className="-mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {shows.map((s, i) => (
             <button
               key={s.slug}
               onClick={() => openShow(s)}
               style={{ background: BANDS[i % BANDS.length] }}
-              className="relative flex min-h-[300px] w-[84%] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-[28px] p-5 text-left text-white transition-transform active:scale-[0.98]"
+              className="relative flex h-[104px] w-[150px] shrink-0 flex-col justify-between overflow-hidden rounded-[20px] p-3 text-left text-white transition-transform active:scale-[0.97]"
             >
               <span
                 aria-hidden
-                className="pointer-events-none absolute -right-3 -top-8 select-none font-display text-[9rem] font-extrabold leading-none tracking-[-0.06em] text-white/15"
+                className="pointer-events-none absolute -right-2 -top-4 select-none font-display text-[4.2rem] font-extrabold leading-none tracking-[-0.06em] text-white/15"
               >
                 {tag(s.name)}
               </span>
-              <span className="relative flex items-start justify-between gap-3">
-                {s.badge ? (
-                  <span className="rounded-full bg-black/25 px-3 py-1 text-xs font-extrabold">{s.badge}</span>
-                ) : (
-                  <span />
-                )}
-                <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-extrabold">
-                  {s.picks.length} {s.picks.length === 1 ? "pick" : "picks"} open
-                </span>
+              <span className="relative text-[11px] font-bold opacity-90">
+                {s.picks.length} {s.picks.length === 1 ? "pick" : "picks"} open
               </span>
-              <span className="relative space-y-2">
-                <span className="block font-display text-[2.4rem] font-extrabold leading-[0.92] tracking-[-0.04em]">{s.name}</span>
-                <span className="block text-sm leading-snug text-white/85">{s.summary}</span>
-                <span className="mt-2 inline-flex rounded-full bg-white px-5 py-2.5 font-display text-base font-extrabold text-[#1c1042]">
-                  See picks
-                </span>
-              </span>
+              <span className="relative font-display text-[1.05rem] font-extrabold leading-[1.02] tracking-[-0.02em]">{s.name}</span>
             </button>
           ))}
         </div>
-
-        {shows.length > 1 && (
-          <div className="flex items-center justify-between">
-            <div className="flex gap-1.5" aria-hidden>
-              {shows.map((s, i) => (
-                <span key={s.slug} className={`h-1.5 rounded-full transition-all ${i === at ? "w-5 bg-ink" : "w-1.5 bg-violet-3"}`} />
-              ))}
-            </div>
-            <div className="flex gap-2">
-              <button
-                onClick={() => go(Math.max(0, at - 1))}
-                disabled={at === 0}
-                aria-label="Previous show"
-                className="grid h-10 w-10 place-items-center rounded-full bg-violet-2 font-display text-lg font-extrabold disabled:opacity-35"
-              >
-                ‹
-              </button>
-              <button
-                onClick={() => {
-                  go(Math.min(shows.length - 1, at + 1));
-                  track("home_next", { from: at });
-                }}
-                disabled={at === shows.length - 1}
-                className="h-10 rounded-full bg-ink px-4 font-display text-sm font-extrabold text-violet disabled:opacity-35"
-              >
-                Next show
-              </button>
-            </div>
-          </div>
-        )}
       </section>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
