@@ -1,5 +1,6 @@
 import type React from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import HomeShows, { type HomeShow } from "@/components/HomeShows";
 import { BRAND } from "@/lib/brand";
 import { getEvents, getLiveSeasons } from "@/lib/game";
@@ -152,7 +153,12 @@ export default async function Home() {
       </header>
 
       <section aria-label="How it works" className="rounded-[24px] bg-violet-2 px-4 pb-1 pt-4">
-        <h2 className="mb-3 font-display text-[1.05rem] font-bold">How it works</h2>
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          <h2 className="font-display text-[1.05rem] font-bold">How it works</h2>
+          <Link href="/how-to-play" className="text-xs font-bold text-marigold underline-offset-4 hover:underline">
+            How to play ›
+          </Link>
+        </div>
         <ol>
           {JOURNEY.map((j, i) => (
             <li key={j.when} className="relative flex gap-3 pb-3.5">
