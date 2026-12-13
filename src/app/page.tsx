@@ -69,12 +69,8 @@ const JOURNEY: { when: string; text: string; chip: React.ReactNode; hot?: boolea
   },
   {
     when: "Monday",
-    text: "You jump up the leaderboard and share your proof card",
-    chip: (
-      <span className="shrink-0 font-display text-[15px] font-extrabold">
-        <span className="text-[13px] text-muted line-through">#14</span> #6
-      </span>
-    ),
+    text: "You jump 8 spots on the leaderboard",
+    chip: <span className="shrink-0 rounded-[10px] bg-marigold px-2.5 py-1 font-display text-[13px] font-extrabold text-violet">#6</span>,
   },
 ];
 
