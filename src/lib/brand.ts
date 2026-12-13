@@ -2,7 +2,7 @@
 export const BRAND = {
   name: "Andaaza",
   whatsappChannel: "https://whatsapp.com/channel/0029VbELTsPJUM2TizE7qt0p",
-  instagram: "", // handle without @; the Instagram button appears once this is set
+  instagram: "andaaz.in", // handle without @
   tagline: "Tera andaaza kya hai?",
   description:
     "Free reality TV predictions. Call it before it happens, get your saboot, beat your friends.",
