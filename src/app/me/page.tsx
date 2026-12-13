@@ -32,8 +32,15 @@ export default async function MePage() {
   } = await supabase.auth.getUser();
 
   if (!user || user.is_anonymous) {
-    const { data: gs } = user ? await supabase.rpc("get_my_stats") : { data: null };
+    const [{ data: gs }, { data: gp }, { data: gn }] = user
+      ? await Promise.all([
+          supabase.rpc("get_my_stats"),
+          supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
+          supabase.rpc("guest_name", { p_user: user.id }),
+        ])
+      : [{ data: null }, { data: null }, { data: null }];
     const guestPts = Number((gs as { points: number }[] | null)?.[0]?.points ?? 0);
+    const guestName = (gp as { display_name?: string } | null)?.display_name?.trim() || (typeof gn === "string" ? gn : "Fan");
     return (
       <div className="space-y-6">
         <h1 className="font-display text-[2.9rem] font-extrabold leading-[0.92] tracking-[-0.035em]">
@@ -42,6 +49,10 @@ export default async function MePage() {
         {user && (
           <section className="space-y-2 rounded-[22px] bg-violet-2 p-4">
             <p className="text-sm font-bold text-marigold">You&apos;re playing as a guest</p>
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="truncate font-display text-xl font-extrabold">{guestName}</p>
+              <EditName current={guestName.startsWith("Fan #") ? "" : guestName} />
+            </div>
             <p className="font-display text-3xl font-extrabold">{guestPts} pts</p>
             <ul className="space-y-1 text-sm leading-snug text-muted">
               <li>✕ Half points on every pick. Sign in and your points roughly double.</li>

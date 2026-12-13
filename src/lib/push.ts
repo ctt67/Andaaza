@@ -36,7 +36,7 @@ export async function sendResultPushes(): Promise<{ sent: number; failed: number
   if (error) return { sent: 0, failed: 0, note: error.message };
   const rows = (data ?? []) as PendingPush[];
 
-  const users = [...new Set(rows.filter((r) => r.signed_in).map((r) => r.user_id))];
+  const users = [...new Set(rows.map((r) => r.user_id))];
   const armyOf = new Map<string, { label: string; rank_now: number; evicted: boolean }>();
   if (users.length) {
     const { data: ar } = await db.rpc("user_armies", { p_users: users });
@@ -49,10 +49,11 @@ export async function sendResultPushes(): Promise<{ sent: number; failed: number
   let failed = 0;
   for (const r of rows.slice(0, 300)) {
     const army = armyOf.get(`${r.user_id}:${r.season_slug}`);
+    const armyLine = army && !army.evicted ? ` ${army.label} Army is #${army.rank_now}.` : "";
     const body = r.called
-      ? r.signed_in && r.points > 0
-        ? `You called it. +${r.points} points.${army && !army.evicted ? ` ${army.label} Army is #${army.rank_now}.` : ""}`
-        : "You called it. Save your picks next time to keep the points."
+      ? r.signed_in
+        ? `You called it. +${r.points} points.${armyLine}`
+        : `You called it. +${r.points} guest points. Sign in to double them.${armyLine}`
       : `Missed. It was ${r.winners ?? "someone else"}.`;
     const payload = JSON.stringify({
       title: `Result: ${r.event_title}`,

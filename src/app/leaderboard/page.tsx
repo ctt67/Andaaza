@@ -59,7 +59,7 @@ export default async function LeaderboardPage({
           Right calls score 50, 75 or 100: the fewer fans who picked it, the more you get. Plus 5 for every pick, right or wrong. Guests get half.
           {season ? "" : " Every show adds up here."}
         </p>
-        {auth.user && !auth.user.is_anonymous && (
+        {auth.user && (
           <Link href="/me" className="inline-block text-sm font-semibold text-muted underline underline-offset-4 hover:text-ink">
             Change the name you show up as
           </Link>
