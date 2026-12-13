@@ -718,6 +718,13 @@ export default function Feed({ events, seasons, displayName, challenger, initial
           )}
         </div>
       )}
+      {featured && !showEvents.some((e) => mine[e.id]) && (
+        <p className="-mt-1 text-sm leading-snug text-muted">
+          {hi
+            ? "Episode se pehle pick kar. Sahi nikla toh points, galat bhi hua toh +5. Free hai."
+            : "Pick before the episode. Get it right for points, and +5 just for playing. It's free."}
+        </p>
+      )}
 
       {myArmyOutLabel && armyEvent && (
         <button

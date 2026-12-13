@@ -1,3 +1,4 @@
+import { langFor } from "@/lib/copy";
 import type React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -115,6 +116,14 @@ export default async function Home() {
   const weekday = (iso: string) =>
     new Date(iso).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short" });
   const maxFans = Math.max(0, ...cards.map((c) => playersBySeason.get(c.season.id) ?? 0));
+  // Busiest shows first; among small ones, Hindi shows (most of the traffic) before Telugu and Tamil.
+  const busy = (id: string) => playersBySeason.get(id) ?? 0;
+  cards.sort(
+    (a, b) =>
+      (busy(b.season.id) >= 20 ? busy(b.season.id) : 0) - (busy(a.season.id) >= 20 ? busy(a.season.id) : 0) ||
+      Number(langFor(b.season) === "hi") - Number(langFor(a.season) === "hi") ||
+      busy(b.season.id) - busy(a.season.id),
+  );
   const shows: HomeShow[] = cards.map(({ season, open, nextLock, finale }) => {
     const fans = playersBySeason.get(season.id) ?? 0;
     const finaleSoon = !!finale && new Date(finale).getTime() - now < 8 * DAY;
@@ -152,7 +161,7 @@ export default async function Home() {
         <h1 className="font-display text-[2.05rem] font-extrabold leading-[0.95] tracking-[-0.045em]">
           Think you know the show better than everyone? Prove it.
         </h1>
-        <p className="max-w-[40ch] text-sm leading-snug text-muted">Episode se pehle bata kya hoga. Get it right and climb past other fans.</p>
+        <p className="max-w-[40ch] text-sm leading-snug text-muted">Episode se pehle bata kya hoga. Get it right and climb past other fans. Free, no money, no betting.</p>
       </header>
 
 
