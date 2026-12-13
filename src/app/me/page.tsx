@@ -85,7 +85,9 @@ export default async function MePage() {
     supabase.rpc("get_my_leagues"),
     supabase.rpc("get_my_stats"),
   ]);
-  const st = (statData as { streak: number; best_streak: number }[] | null)?.[0];
+  const st = (statData as { points: number; streak: number; best_streak: number }[] | null)?.[0];
+  const { data: dayData } = await supabase.rpc("my_streak");
+  const dayStreak = Number((dayData as { streak: number }[] | null)?.[0]?.streak ?? 0);
 
   // Frozen tier per open pick, and each show's army for this player.
   const seasons = await getLiveSeasons(supabase);
@@ -109,7 +111,7 @@ export default async function MePage() {
     (a, b) => a.season_name.localeCompare(b.season_name) || (a.event_status === "open" ? 0 : 1) - (b.event_status === "open" ? 0 : 1) || b.lock_at.localeCompare(a.lock_at),
   );
   const leagues = (leagueData ?? []) as LeagueRow[];
-  const points = picks.reduce((a, p) => a + (p.points ?? 0), 0);
+  const points = st ? Number(st.points) : picks.reduce((a, p) => a + (p.points ?? 0), 0);
   const settled = picks.filter((p) => p.event_status === "settled");
   const correct = settled.filter((p) => p.is_correct).length;
 
@@ -127,7 +129,7 @@ export default async function MePage() {
           {[
             { value: points, label: "points" },
             { value: `${correct}/${settled.length}`, label: "called right" },
-            { value: `${Number(st?.streak ?? 0)}`, label: `in a row, best ${Number(st?.best_streak ?? 0)}` },
+            { value: `🔥 ${dayStreak}`, label: "day streak" },
           ].map((s) => (
             <div key={s.label} className="rounded-[18px] bg-violet-2 px-4 py-3">
               <p className="font-display text-2xl font-extrabold">{s.value}</p>

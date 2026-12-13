@@ -10,6 +10,7 @@ import ShareButtons from "@/components/ShareButtons";
 import { IMPORT_KEY, inAppBrowser, reminderUrl, signInWithGoogle, track } from "@/lib/client-actions";
 import UsernameAuth from "@/components/UsernameAuth";
 import { BRAND } from "@/lib/brand";
+import DleTeaser from "@/components/DleTeaser";
 import { canAskPush, turnOnPush } from "@/lib/push-client";
 
 type Props = {
@@ -1003,6 +1004,8 @@ export default function Feed({ events, seasons, displayName, challenger, initial
           No picks are open right now. The next one goes up before the next eviction.
         </p>
       )}
+
+      <DleTeaser from="show" />
 
       <p className="text-center text-[11px] text-muted/80">
         <Link href="/how-to-play" className="font-bold text-ink underline underline-offset-4">
