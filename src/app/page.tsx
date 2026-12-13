@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import HomeShows, { type HomeShow } from "@/components/HomeShows";
 import DleTeaser from "@/components/DleTeaser";
+import ComingNext from "@/components/ComingNext";
 import { BRAND } from "@/lib/brand";
 import { getEvents, getLiveSeasons } from "@/lib/game";
 import { getCrowd, publicClient } from "@/lib/seo";
@@ -168,6 +169,8 @@ export default async function Home() {
       <HomeShows shows={shows} />
 
       <DleTeaser from="home" />
+
+      <ComingNext />
 
       <section aria-label="How it works" className="rounded-[24px] bg-violet-2 px-3 pt-3">
         <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
