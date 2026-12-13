@@ -4,12 +4,15 @@ import { CreateLeague, EditName, SignInCard, SignOutButton } from "@/components/
 import { ensureProfile } from "@/lib/profile";
 import { supabaseServer } from "@/lib/supabase/server";
 import { formatIST } from "@/lib/types";
+import { getLiveSeasons } from "@/lib/game";
+import { getArmies, getMyArmy } from "@/lib/armies";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "My picks" };
+export const metadata: Metadata = { title: "You" };
 
 type PickRow = {
   pick_id: string;
+  event_id: string;
   event_title: string;
   season_name: string;
   option_label: string;
@@ -50,7 +53,28 @@ export default async function MePage() {
     supabase.rpc("get_my_stats"),
   ]);
   const st = (statData as { streak: number; best_streak: number }[] | null)?.[0];
-  const picks = (pickData ?? []) as PickRow[];
+
+  // Frozen tier per open pick, and each show's army for this player.
+  const seasons = await getLiveSeasons(supabase);
+  const pickIds = ((pickData ?? []) as PickRow[]).map((p) => p.pick_id);
+  const [{ data: tierData }, armies] = await Promise.all([
+    pickIds.length
+      ? supabase.from("picks").select("id,tier,tier_points").in("id", pickIds)
+      : Promise.resolve({ data: [] as { id: string; tier: string | null; tier_points: number | null }[] }),
+    Promise.all(
+      seasons.map(async (ss) => {
+        const [mineId, rows] = await Promise.all([getMyArmy(supabase, ss.id, user.id), getArmies(supabase, ss.id)]);
+        const row = rows.find((r) => r.option_id === mineId);
+        const live = rows.filter((r) => !r.evicted);
+        return { season: ss, row, place: row ? live.findIndex((r) => r.option_id === row.option_id) + 1 : 0, of: live.length };
+      }),
+    ),
+  ]);
+  const tierOf = new Map(((tierData ?? []) as { id: string; tier: string | null; tier_points: number | null }[]).map((t) => [t.id, t]));
+  const TIER_NAME: Record<string, string> = { leader: "Crowd pick", race: "Contender", dark: "Dark horse" };
+  const picks = ((pickData ?? []) as PickRow[]).sort(
+    (a, b) => a.season_name.localeCompare(b.season_name) || (a.event_status === "open" ? 0 : 1) - (b.event_status === "open" ? 0 : 1) || b.lock_at.localeCompare(a.lock_at),
+  );
   const leagues = (leagueData ?? []) as LeagueRow[];
   const points = picks.reduce((a, p) => a + (p.points ?? 0), 0);
   const settled = picks.filter((p) => p.event_status === "settled");
@@ -79,6 +103,53 @@ export default async function MePage() {
           ))}
         </div>
       </header>
+
+      <section className="space-y-3">
+        <h2 className="font-display text-[1.6rem] font-bold tracking-[-0.02em]">Your armies</h2>
+        <p className="text-sm text-muted">Your army is who you pick to win each show. Your right calls on that show also count for it.</p>
+        <ul className="space-y-2">
+          {armies.map(({ season: ss, row, place, of }) => (
+            <li key={ss.id}>
+              {row ? (
+                <Link
+                  href={`/armies/${ss.slug}/${row.option_id}`}
+                  className={`flex items-center justify-between gap-3 rounded-[18px] px-4 py-3.5 ${
+                    row.evicted ? "bg-rani/20" : "bg-violet-2 hover:bg-violet-3"
+                  }`}
+                >
+                  <span className="min-w-0">
+                    <span className="block text-xs text-muted">{ss.name}</span>
+                    <span className="block truncate font-display text-lg font-bold">{row.label} Army</span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    {row.evicted ? (
+                      <span className="text-sm font-bold text-[#ff7cc0]">Out. Pick a new army</span>
+                    ) : (
+                      <>
+                        <span className="block font-display text-xl font-extrabold">#{place}</span>
+                        <span className="block text-xs text-muted">
+                          of {of} · {row.points} pts
+                        </span>
+                      </>
+                    )}
+                  </span>
+                </Link>
+              ) : (
+                <Link
+                  href={`/play/${ss.slug}`}
+                  className="flex items-center justify-between gap-3 rounded-[18px] border border-dashed border-white/20 px-4 py-3.5 hover:border-white/40"
+                >
+                  <span className="min-w-0">
+                    <span className="block text-xs text-muted">{ss.name}</span>
+                    <span className="block font-display text-lg font-bold">No army yet</span>
+                  </span>
+                  <span className="shrink-0 text-sm font-bold text-marigold">Pick who wins ›</span>
+                </Link>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <section className="space-y-4">
         <h2 className="font-display text-[1.6rem] font-bold tracking-[-0.02em]">Leagues</h2>
@@ -119,8 +190,11 @@ export default async function MePage() {
           </p>
         ) : (
           <ul className="space-y-2">
-            {picks.map((p) => (
+            {picks.map((p, i) => (
               <li key={p.pick_id}>
+                {(i === 0 || picks[i - 1].season_name !== p.season_name) && picks.some((x) => x.season_name !== p.season_name) && (
+                  <p className="px-1 pb-1.5 pt-2 text-xs font-extrabold tracking-wide text-marigold">{p.season_name.toUpperCase()}</p>
+                )}
                 <Link
                   href={`/p/${p.pick_id}`}
                   className="flex items-center gap-4 rounded-[18px] bg-violet-2 px-4 py-3.5 hover:bg-violet-3"
@@ -142,7 +216,16 @@ export default async function MePage() {
                     ) : p.event_status === "void" ? (
                       <span className="text-muted">Cancelled</span>
                     ) : (
-                      <span className="text-muted">Locks {formatIST(p.lock_at)}</span>
+                      <span className="block leading-tight">
+                        {tierOf.get(p.pick_id)?.tier_points != null && (
+                          <span className="block text-marigold">
+                            +{(tierOf.get(p.pick_id)!.tier_points ?? 75) * (p.doubled ? 2 : 1)} if right
+                          </span>
+                        )}
+                        <span className="block text-xs text-muted">
+                          {tierOf.get(p.pick_id)?.tier ? `${TIER_NAME[tierOf.get(p.pick_id)!.tier!] ?? ""} · ` : ""}locks {formatIST(p.lock_at)}
+                        </span>
+                      </span>
                     )}
                   </span>
                 </Link>
