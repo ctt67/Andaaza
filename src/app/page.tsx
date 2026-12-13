@@ -44,7 +44,7 @@ function dayMonth(iso: string): string {
 const JOURNEY: { when: string; text: string; chip: React.ReactNode; hot?: boolean }[] = [
   {
     when: "Before the episode",
-    text: "Lagao apna andaaza: who goes home, who wins the task, who lifts the trophy",
+    text: "Lagao apna andaaza on who goes, who wins",
     chip: <span className="shrink-0 rounded-[10px] bg-[#7b3ff2] px-2.5 py-1 text-xs font-extrabold text-white">Your pick ✓</span>,
   },
   {
