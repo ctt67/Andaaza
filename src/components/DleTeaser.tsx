@@ -5,29 +5,29 @@ import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { track } from "@/lib/client-actions";
 
-// Small entry card for the daily Bigg Boss-dle. Shows whether today's is done and the streak.
+// Small entry card for the daily quiz. Shows whether today's is done and the streak.
 export default function DleTeaser({ from }: { from: string }) {
-  const [info, setInfo] = useState<{ n: number; done: boolean; solved: boolean; tries: number; streak: number } | null>(null);
+  const [info, setInfo] = useState<{ n: number; done: boolean; correct: number; total: number; streak: number } | null>(null);
 
   useEffect(() => {
     const supabase = supabaseBrowser();
     void (async () => {
       const { data: sess } = await supabase.auth.getSession();
       const [{ data: st }, streakRes] = await Promise.all([
-        supabase.rpc("dle_state"),
+        supabase.rpc("quiz_today"),
         sess.session ? supabase.rpc("my_streak") : Promise.resolve({ data: null }),
       ]);
-      const s = st as { number: number; done: boolean; solved: boolean; guesses: unknown[]; error?: string } | null;
+      const s = st as { number: number; done: boolean; correct: number; questions: unknown[]; error?: string } | null;
       if (!s || s.error) return;
       const k = (streakRes.data as { streak: number }[] | null)?.[0]?.streak ?? 0;
-      setInfo({ n: s.number, done: s.done, solved: s.solved, tries: s.guesses.length, streak: k });
+      setInfo({ n: s.number, done: s.done, correct: s.correct, total: s.questions.length, streak: k });
     })();
   }, []);
 
   return (
     <Link
-      href={`/dle?s=${from}`}
-      onClick={() => track("dle_teaser", { from })}
+      href={`/quiz?s=${from}`}
+      onClick={() => track("quiz_teaser", { from })}
       className="flex items-center gap-3 rounded-[20px] bg-[linear-gradient(135deg,#ff2d95,#5b21b6)] p-3.5 shadow-[0_5px_0_rgba(0,0,0,0.3)] transition-transform active:scale-[0.98]"
     >
       <svg viewBox="0 0 60 70" className="h-[58px] w-[50px] shrink-0" aria-hidden>
@@ -42,13 +42,13 @@ export default function DleTeaser({ from }: { from: string }) {
       </svg>
       <span className="min-w-0 flex-1">
         <span className="block text-[10.5px] font-black tracking-[0.12em] text-[#ffe08a]">
-          BIGG BOSS-DLE{info ? ` #${info.n}` : ""} · ROZ NAYA
+          ANDAAZA QUIZ{info ? ` #${info.n}` : ""} · ROZ NAYA
         </span>
         <span className="block font-display text-[1.15rem] font-extrabold leading-tight">
-          {info?.done ? (info.solved ? `Aaj ka pakda in ${info.tries} 🎯` : "Aaj ka miss hua 😬") : "Aaj ka mystery housemate kaun?"}
+          {info?.done ? `Aaj ${info.correct}/${info.total} sahi 🎯` : "5 Bigg Boss sawaal. Kitne sahi?"}
         </span>
         <span className="block text-xs font-bold text-white/80">
-          {info?.done ? "Kal naya housemate" : "Jaldi pakdo, +30 tak"}
+          {info?.done ? "Kal naye sawaal" : "Har sahi jawab pe points"}
           {info && info.streak > 0 ? ` · 🔥 Day ${info.streak}` : ""}
         </span>
       </span>

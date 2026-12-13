@@ -174,20 +174,19 @@ export default function HowToPlayPage() {
         </p>
       </Card>
 
-      <Card title="Bigg Boss-dle and streaks">
+      <Card title="Daily quiz and streaks">
         <p>
-          Every day there&apos;s a new mystery housemate on{" "}
-          <Link href="/dle" className="font-bold text-ink underline underline-offset-4">
-            Bigg Boss-dle
+          Every day there&apos;s a new{" "}
+          <Link href="/quiz" className="font-bold text-ink underline underline-offset-4">
+            Andaaza Quiz
           </Link>
-          , picked from every season&apos;s winners and runners-up. Guess them in 6 tries. Each guess shows if you matched their season
-          (with ↑↓), result, work and gender. Solve it on the 1st try for 30 points, then 25, 20, 15, 10 and 5. Showing the season costs 5.
+          : 5 Bigg Boss questions, mostly easy with one curveball. Easy ones are worth 5 points, tricky ones 10 and the curveball 15.
         </p>
         <p className="mt-2">
-          Do anything on a day (a pick, a poll vote or Bigg Boss-dle) and your streak grows. From day 2 you get a daily bonus of 3 points per
+          Do anything on a day (a pick, a poll vote or the quiz) and your streak grows. From day 2 you get a daily bonus of 3 points per
           day of streak, up to 21. Miss one day and your streak saver covers it, once a week.
         </p>
-        <p className="mt-2">Bigg Boss-dle and streak points count for your overall points and for every fan army you&apos;re in.</p>
+        <p className="mt-2">Quiz and streak points count for your overall points and for every fan army you&apos;re in.</p>
       </Card>
 
       <Card title="Guest or signed in">
