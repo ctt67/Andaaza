@@ -23,7 +23,7 @@ type Props = {
   initialCrowd?: Record<string, Record<string, number>>;
 };
 
-type MyPick = { id: string; option_id: string; doubled: boolean };
+type MyPick = { id: string; option_id: string; doubled: boolean; tier?: string | null; tier_points?: number | null };
 type CrowdMap = Record<string, Record<string, number>>;
 type Stats = { points: number; streak: number; best_streak: number };
 type Settled = {
@@ -102,6 +102,16 @@ function bandFor(s: Season | undefined, seasons: Season[]): string {
   const i = s ? Math.max(0, seasons.findIndex((x) => x.id === s.id)) : 0;
   return BANDS[i % BANDS.length]!;
 }
+
+type QTab = "daily" | "week" | "season";
+const SEASON_KINDS = new Set(["winner", "runner_up", "finale_first_out", "camp_winner", "gang_winner"]);
+const EXIT_KINDS = new Set(["eviction", "vote_out", "finale_first_out", "evicted"]);
+const ARMY_KINDS = new Set(["winner", "gang_winner"]);
+const TIER_LABEL: Record<string, { support: string; exit: string; other: string }> = {
+  leader: { support: "Leader", exit: "Safe call", other: "Safe call" },
+  race: { support: "In the race", exit: "Split call", other: "In the race" },
+  dark: { support: "Dark horse", exit: "Hatke pick", other: "Hatke pick" },
+};
 
 function isYesNo(e: GameEvent): boolean {
   if (e.kind === "yesno") return true;
@@ -189,7 +199,11 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   const [changed, setChanged] = useState<string | null>(null);
   const [justPicked, setJustPicked] = useState<string | null>(null);
   const [tab, setTab] = useState<string>(seasons[0]?.id ?? "all"); // flagship season first
-  const [allArmy, setAllArmy] = useState(false);
+  const [qTab, setQTab] = useState<QTab | null>(null);
+  const [qIndex, setQIndex] = useState<Record<QTab, number>>({ daily: 0, week: 0, season: 0 });
+  const [pickSheet, setPickSheet] = useState<string | null>(null);
+  const [board, setBoard] = useState<{ user_id: string; display_name: string; points: number }[]>([]);
+  const [startedAt, setStartedAt] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   const eventIds = useMemo(() => [...events, ...polls].map((e) => e.id), [events, polls]);
@@ -236,6 +250,15 @@ export default function Feed({ events, seasons, displayName, challenger, initial
     const row = (data as Stats[] | null)?.[0];
     if (row) setStats({ points: Number(row.points), streak: Number(row.streak), best_streak: Number(row.best_streak) });
   }, [supabase]);
+
+  const boardSeason = seasons[0]?.id;
+  useEffect(() => {
+    if (!boardSeason) return;
+    void (async () => {
+      const { data } = await supabase.rpc("get_leaderboard", { p_season: boardSeason });
+      setBoard(((data ?? []) as { user_id: string; display_name: string; points: number }[]).map((r) => ({ ...r, points: Number(r.points) })));
+    })();
+  }, [supabase, boardSeason, reveal.length]);
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -284,13 +307,13 @@ export default function Feed({ events, seasons, displayName, challenger, initial
       if (current) {
         const [{ data: pickData }, { data: settledData }] = await Promise.all([
           eventIds.length
-            ? supabase.from("picks").select("id,event_id,option_id,doubled").in("event_id", eventIds)
+            ? supabase.from("picks").select("id,event_id,option_id,doubled,tier,tier_points").in("event_id", eventIds)
             : Promise.resolve({ data: [] }),
           supabase.rpc("get_my_picks"),
         ]);
         const map: Record<string, MyPick> = {};
-        for (const p of (pickData ?? []) as { id: string; event_id: string; option_id: string; doubled: boolean }[]) {
-          map[p.event_id] = { id: p.id, option_id: p.option_id, doubled: p.doubled };
+        for (const p of (pickData ?? []) as (MyPick & { event_id: string })[]) {
+          map[p.event_id] = { id: p.id, option_id: p.option_id, doubled: p.doubled, tier: p.tier, tier_points: p.tier_points };
         }
         setMine(map);
 
@@ -348,13 +371,20 @@ export default function Feed({ events, seasons, displayName, challenger, initial
       const { data, error: pickError } = await supabase
         .from("picks")
         .upsert({ user_id: current.id, event_id: event.id, option_id: optionId }, { onConflict: "user_id,event_id" })
-        .select("id,option_id,doubled")
+        .select("id,option_id,doubled,tier,tier_points")
         .single();
       if (pickError || !data) throw pickError ?? new Error("Pick not saved");
       const previous = mine[event.id]?.option_id;
-      setMine((m) => ({ ...m, [event.id]: { id: data.id, option_id: data.option_id, doubled: data.doubled } }));
+      setMine((m) => ({
+        ...m,
+        [event.id]: { id: data.id, option_id: data.option_id, doubled: data.doubled, tier: data.tier, tier_points: data.tier_points },
+      }));
       track(pollIds.has(event.id) ? "poll_vote" : "pick", { event: event.id, guest: !!current.is_anonymous, change: !!previous });
-      if (!pollIds.has(event.id)) setJustPicked(event.id);
+      if (!pollIds.has(event.id)) {
+        setJustPicked(event.id);
+        setPickSheet(event.id);
+        track("pick_sheet", { event: event.id, tier: data.tier ?? "" });
+      }
       if (previous && previous !== optionId) {
         setChanged(event.id);
         setTimeout(() => setChanged((c) => (c === event.id ? null : c)), 2000);
@@ -381,10 +411,10 @@ export default function Feed({ events, seasons, displayName, challenger, initial
     }
     track("double_down", { event: event.id, on });
     // The server moves this week's Double Down; refresh which pick holds it.
-    const { data } = await supabase.from("picks").select("id,event_id,option_id,doubled").in("event_id", eventIds);
+    const { data } = await supabase.from("picks").select("id,event_id,option_id,doubled,tier,tier_points").in("event_id", eventIds);
     const map: Record<string, MyPick> = {};
-    for (const r of (data ?? []) as { id: string; event_id: string; option_id: string; doubled: boolean }[]) {
-      map[r.event_id] = { id: r.id, option_id: r.option_id, doubled: r.doubled };
+    for (const r of (data ?? []) as (MyPick & { event_id: string })[]) {
+      map[r.event_id] = { id: r.id, option_id: r.option_id, doubled: r.doubled, tier: r.tier, tier_points: r.tier_points };
     }
     setMine(map);
   }
@@ -422,10 +452,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   const atStake = visible.reduce((sum, e) => {
     const p = mine[e.id];
     if (!p || isLocked(e) || e.status !== "open") return sum;
-    const counts = crowd[e.id] ?? {};
-    const total = Object.values(counts).reduce((a, b) => a + b, 0);
-    const share = total > 0 ? (counts[p.option_id] ?? 0) / total : 0;
-    return sum + 50 + Math.round(50 * (1 - share));
+    return sum + (p.tier_points ?? 75);
   }, 0);
   const tabPolls = polls.filter((p) => tab === "all" || p.season_id === tab);
   const todayPolls = tabPolls.filter((p) => !isLocked(p));
@@ -465,8 +492,139 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   // Hinglish for Hindi shows, English for Telugu, Tamil and the rest (follows the selected tab).
   const t = copy(langFor(featured));
 
+  // ---------- Show page: question tabs, top card, pick sheet ----------
+  const hi = langFor(featured) === "hi";
+  const showEvents = events.filter((e) => !featured || e.season_id === featured.id);
+  const showPolls = polls.filter((p) => !featured || p.season_id === featured.id);
+  const finaleLock = showEvents.find((e) => e.kind === "winner")?.lock_at;
+  const tabOf = (e: GameEvent): QTab =>
+    SEASON_KINDS.has(e.kind) ||
+    (finaleLock && new Date(e.lock_at).getTime() >= new Date(finaleLock).getTime() - 36 * 3600 * 1000)
+      ? "season"
+      : "week";
+  const sortQ = (list: GameEvent[]) =>
+    [...list].sort((a, b) => {
+      const d = order(a) - order(b);
+      if (d) return d;
+      const ta = new Date(a.lock_at).getTime();
+      const tb = new Date(b.lock_at).getTime();
+      return order(a) === 0 ? ta - tb || a.sort - b.sort : tb - ta;
+    });
+  const qLists: Record<QTab, GameEvent[]> = {
+    daily: sortQ(showPolls),
+    week: sortQ(showEvents.filter((e) => tabOf(e) === "week")),
+    season: sortQ(showEvents.filter((e) => tabOf(e) === "season")),
+  };
+  const unpickedIn = (k: QTab) => qLists[k].filter((e) => !isLocked(e) && !mine[e.id]).length;
+  const autoTab: QTab =
+    (["week", "season", "daily"] as QTab[]).find((k) => unpickedIn(k) > 0) ??
+    (qLists.week.length ? "week" : qLists.season.length ? "season" : "daily");
+  const activeTab: QTab = qTab ?? autoTab;
+  const qList = qLists[activeTab];
+  const qIdx = Math.min(qIndex[activeTab] ?? 0, Math.max(0, qList.length - 1));
+  const q = qList[qIdx];
+
+  // Fan armies: signed-in fans' current "who wins" pick.
+  const armyEvent =
+    showEvents.find((e) => ARMY_KINDS.has(e.kind) && e.status === "open") ?? showEvents.find((e) => ARMY_KINDS.has(e.kind));
+  const armyRows = armyEvent
+    ? armyEvent.options
+        .map((o) => ({ id: o.id, label: o.label, n: (crowd[armyEvent.id] ?? {})[o.id] ?? 0 }))
+        .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label))
+    : [];
+  const armyMax = Math.max(0, ...armyRows.map((a) => a.n));
+  const myArmyId = armyEvent ? mine[armyEvent.id]?.option_id : undefined;
+
+  const meId = user?.id;
+  const top3 = board.slice(0, 3);
+  const myIdx = signedIn && meId ? board.findIndex((b) => b.user_id === meId) : -1;
+  const myBoardPts = myIdx >= 0 ? board[myIdx].points : 0;
+  const leaderLine = !top3.length
+    ? hi
+      ? "Abhi #1 spot khaali hai. Le le."
+      : "The #1 spot is empty. Take it."
+    : myIdx === 0
+      ? "You're #1. Everyone is coming for you."
+      : `${top3[0].display_name} is beating every ${featured?.name ?? ""} fan. Including you.`;
+
+  function goTo(tabKey: QTab, i: number) {
+    setQTab(tabKey);
+    setQIndex((m) => ({ ...m, [tabKey]: i }));
+  }
+  function goNext() {
+    setPickSheet(null);
+    const after = qList.findIndex((e, i) => i > qIdx && !isLocked(e) && !mine[e.id]);
+    if (after >= 0) return goTo(activeTab, after);
+    for (const k of ["week", "season", "daily"] as QTab[]) {
+      const i = qLists[k].findIndex((e) => !isLocked(e) && !mine[e.id]);
+      if (i >= 0) return goTo(k, i);
+    }
+    if (qIdx < qList.length - 1) goTo(activeTab, qIdx + 1);
+  }
+
+  const sheetEvent = pickSheet ? events.find((e) => e.id === pickSheet) : undefined;
+  const sheetPick = sheetEvent ? mine[sheetEvent.id] : undefined;
+  const sheet = (() => {
+    if (!sheetEvent || !sheetPick) return null;
+    const label = sheetEvent.options.find((o) => o.id === sheetPick.option_id)?.label ?? "";
+    const tier = sheetPick.tier ?? "race";
+    const pts = sheetPick.tier_points ?? 75;
+    const kind: "army" | "exit" | "other" = ARMY_KINDS.has(sheetEvent.kind) ? "army" : EXIT_KINDS.has(sheetEvent.kind) ? "exit" : "other";
+    const tag = (TIER_LABEL[tier] ?? TIER_LABEL.race)[kind === "army" ? "support" : kind];
+    const rivals = armyRows.filter((a) => a.id !== sheetPick.option_id && a.n > 0).map((a) => a.label);
+    const page = featured ? `${origin}/play/${featured.slug}` : origin;
+    let kicker = "Locked in";
+    let big = label;
+    let body = "";
+    let shareLabel = hi ? "Dost se pooch" : "Ask a friend";
+    let shareText = `${sheetEvent.title} Mera andaaza: ${label}. Tera? ${page}?s=wa`;
+    if (kind === "army") {
+      kicker = "You joined";
+      big = `${label} Army`;
+      body =
+        tier === "leader"
+          ? rivals.length >= 2
+            ? `You backed the favourite. But ${rivals[0]} Army and ${rivals[1]} Army are catching up. Bring friends and keep ${label} on top.`
+            : `You backed the favourite. Bring friends and keep ${label} on top.`
+          : tier === "dark"
+            ? `Dark horse. Hardly anyone is backing ${label}. Every friend you bring moves them up fast. If ${label} wins, you saw what the whole fandom missed.`
+            : rivals.length
+              ? `${label} Army is in the race, right behind ${rivals[0]} Army. Bring friends and take the top spot.`
+              : `${label} Army is in the race. Bring friends and push them to the top.`;
+      shareLabel = "Bring a friend";
+      shareText = `Main ${label} Army mein hoon. Tu kiske saath hai? ${page}?s=wa`;
+    } else if (kind === "exit") {
+      big = `${label} goes home`;
+      body =
+        tier === "leader"
+          ? `${label} is the exit most fans are calling. ${hi ? "Sahi nikla toh" : "Get it right for"} bragging rights over every ${label} fan you know.`
+          : tier === "dark"
+            ? `Nobody is talking about ${label} leaving. ${label} Army thinks they're safe. If it happens, you called what everyone missed.`
+            : `Fans are split on this one. If ${label} goes, you read the house better than most.`;
+      shareLabel = `Dare a ${label} fan`;
+      shareText = `${label} ghar ja raha hai. Bet? ${page}?s=wa`;
+    } else {
+      body =
+        tier === "leader"
+          ? `Most fans agree with you. ${hi ? "Sahi nikla toh points." : "Get it right for the points."}`
+          : tier === "dark"
+            ? "Hardly anyone picked this. Get it right and you beat almost every fan."
+            : `Fans are split on this one. ${hi ? "Sahi nikla toh points." : "Get it right for the points."}`;
+    }
+    return { label, tier, pts, tag, kicker, big, body, shareLabel, shareText };
+  })();
+
+  useEffect(() => {
+    if (!ready || startedAt) return;
+    const first = (k: QTab) => Math.max(0, qLists[k].findIndex((e) => !isLocked(e) && !mine[e.id]));
+    setQIndex({ daily: first("daily"), week: first("week"), season: first("season") });
+    setStartedAt(true);
+    // Only once, when the player's picks have loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+
   return (
-    <div className="space-y-7">
+    <div className="space-y-5">
       {challenger && (
         <p className="rounded-[22px] bg-rani px-5 py-4 font-display text-lg font-bold leading-snug text-white">
           {challenger.name} challenged you. Make your picks to see theirs.
@@ -474,649 +632,354 @@ export default function Feed({ events, seasons, displayName, challenger, initial
       )}
 
       {featured && (
-        <section className="space-y-4 pt-1" aria-label={featured.name}>
-          {finale && (
-            <span className="inline-flex items-center gap-2 rounded-full bg-marigold px-3.5 py-1.5 text-sm font-extrabold text-violet">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-rani motion-reduce:animate-none" aria-hidden />
-              {/* Countdowns differ by a minute between the server render and the browser. */}
-              <span suppressHydrationWarning>
-                {finaleSoon ? `Finale week: ${timeLeft(finale.lock_at, now)} to go` : `Finale in ${timeLeft(finale.lock_at, now)}`}
-              </span>
+        <div className="flex items-baseline justify-between gap-3 pt-1">
+          <h1 className="font-display text-[1.75rem] font-extrabold leading-none tracking-[-0.035em]">{featured.name}</h1>
+          {finaleLock && (
+            <span suppressHydrationWarning className="shrink-0 text-xs font-bold text-marigold">
+              Finale in {timeLeft(finaleLock, now)}
             </span>
           )}
-          <h1 className="font-display text-[3.7rem] font-extrabold leading-[0.86] tracking-[-0.045em] sm:text-[4.6rem]">
-            {featured.name}
-          </h1>
-          <p className="max-w-[22ch] font-display text-[1.45rem] font-bold leading-[1.1] tracking-[-0.015em] text-muted">
-            {t.tagline}
-          </p>
-          <p className="text-xs font-semibold text-muted/80">
-            Fan predictions. Not the official show, channel or vote.
-          </p>
-          {finale && (
-            <div className="space-y-3 rounded-[26px] bg-violet-2 p-4 pb-5">
-              <div className="space-y-1 px-1">
-                <h2 className="font-display text-[1.4rem] font-extrabold leading-tight tracking-[-0.02em]">
-                  {t.armyTitle}
-                </h2>
-                <p className="text-sm leading-snug text-muted">
-                  {t.armyNote}
-                </p>
-              </div>
-              <ol className="space-y-1.5">
-                {(allArmy ? army : army.slice(0, 4)).map((a, i) => {
-                  const yours = myWinner === a.id;
-                  const counted = yours && signedIn;
-                  return (
-                    <li key={a.id}>
-                      <a
-                        href={`#e-${finale.id}`}
-                        onClick={() => track("army_tap", { name: a.label })}
-                        className={`relative flex items-center gap-3 overflow-hidden rounded-[16px] px-3.5 py-2.5 ${
-                          counted
-                            ? "bg-rani text-white"
-                            : yours
-                              ? "bg-violet-3 outline-2 outline-dashed outline-rani -outline-offset-2"
-                              : "bg-violet-3/70 hover:bg-violet-3"
+        </div>
+      )}
+
+      {featured && (
+        <section aria-label="Leaderboard and fan armies" className="rounded-[22px] bg-violet-2 p-3.5">
+          <p className="mb-3 font-display text-[1.05rem] font-extrabold leading-tight">{leaderLine}</p>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <span className="text-[11px] font-extrabold tracking-wide text-marigold">LEADERBOARD</span>
+              {top3.map((r, i) => (
+                <div key={r.user_id} className="flex items-center gap-1.5 text-[12.5px]">
+                  <span className={`w-5 font-display font-extrabold ${["text-marigold", "text-[#cfc2e8]", "text-[#d9906a]"][i]}`}>#{i + 1}</span>
+                  <span className="min-w-0 flex-1 truncate font-bold">{r.display_name}</span>
+                  <span className="font-display font-extrabold">{r.points}</span>
+                </div>
+              ))}
+              {myIdx !== 0 && (
+                <div className="-mx-1 flex items-center gap-1.5 rounded-lg bg-rani/15 px-1 py-0.5 text-[12.5px] outline-[1.5px] outline-dashed outline-rani -outline-offset-[1.5px]">
+                  <span className="w-5 font-display font-extrabold text-[#ff7cc0]">{myIdx > 0 ? `#${myIdx + 1}` : "?"}</span>
+                  <span className="flex-1 font-bold">You</span>
+                  <span className="font-display font-extrabold">{myBoardPts}</span>
+                </div>
+              )}
+            </div>
+            <div className="flex min-w-0 flex-col gap-1.5 border-l border-violet-3 pl-3">
+              <span className="text-[11px] font-extrabold tracking-wide text-marigold">FAN ARMIES</span>
+              <span className="text-[10.5px] leading-snug text-muted">Your army = who you pick to win</span>
+              {armyRows.slice(0, 3).map((a, i) => (
+                <div key={a.id} className="flex flex-col gap-0.5">
+                  <span className={`truncate text-xs font-bold ${myArmyId === a.id ? "text-[#ff7cc0]" : ""}`}>
+                    {a.label} Army{myArmyId === a.id ? " (you)" : ""}
+                  </span>
+                  <span className="h-2 overflow-hidden rounded bg-violet-3">
+                    <span
+                      className="block h-full rounded transition-[width] duration-700"
+                      style={{ width: `${armyMax ? Math.max(4, (100 * a.n) / armyMax) : 4}%`, background: ["#e5007d", "#7b3ff2", "#0d8a79"][i] }}
+                    />
+                  </span>
+                </div>
+              ))}
+              {!armyRows.length && <span className="text-xs text-muted">Armies form when the winner pick opens.</span>}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {(qLists.week.length > 0 || qLists.season.length > 0 || qLists.daily.length > 0) ? (
+        <section aria-label="Questions" className="rounded-[22px] bg-[#22134d] p-1.5">
+          <div className="flex gap-1 p-0.5" role="tablist">
+            {(
+              [
+                ["daily", "Daily"],
+                ["week", "This week"],
+                ["season", "Whole season"],
+              ] as [QTab, string][]
+            ).map(([k, name]) => {
+              const on = activeTab === k;
+              const n = unpickedIn(k);
+              return (
+                <button
+                  key={k}
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => {
+                    setQTab(k);
+                    track("q_tab", { tab: k });
+                  }}
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-1 py-2.5 text-[12.5px] font-extrabold ${
+                    on ? "bg-ink text-violet" : "text-muted"
+                  }`}
+                >
+                  {name}
+                  {n > 0 && (
+                    <span className={`rounded-full px-1.5 text-[10px] ${on ? "bg-rani text-white" : "bg-violet-3 text-muted"}`}>{n}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {q ? (
+            (() => {
+              const locked = isLocked(q);
+              const myPick = mine[q.id];
+              const settled = q.status === "settled";
+              const isPoll = pollIds.has(q.id);
+              const yesNo = isYesNo(q);
+              const counts = crowd[q.id] ?? {};
+              const split = wholeShares(q.options.map((o) => counts[o.id] ?? 0));
+              const showPct = (isPoll && !!myPick) || settled;
+              const pill = settled
+                ? "Result is in"
+                : q.status === "void"
+                  ? "Cancelled, no points"
+                  : locked
+                    ? "Locked, result soon"
+                    : `Locks in ${timeLeft(q.lock_at, now)}`;
+              const sub = isPoll
+                ? "Just for fun. No points."
+                : ARMY_KINDS.has(q.kind)
+                  ? "The big one. Your pick here is your fan army. Switch any time; your points go with you."
+                  : "Points if you're right. Spot the dark horse, score double.";
+              return (
+                <div id={`e-${q.id}`} className="scroll-mt-6">
+                  <div className="px-2 pb-1 pt-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-muted">
+                        Question {qIdx + 1} of {qList.length}
+                      </span>
+                      <span
+                        suppressHydrationWarning
+                        className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-extrabold ${
+                          locked ? "bg-violet-3 text-muted" : "bg-rani/20 text-[#ff7cc0]"
                         }`}
                       >
-                        <span
-                          aria-hidden
-                          className={`absolute inset-y-0 left-0 transition-[width] duration-700 ease-out ${
-                            counted ? "bg-black/15" : "bg-white/[0.08]"
+                        {pill}
+                      </span>
+                    </div>
+                    <h2 className="mt-2.5 font-display text-[1.5rem] font-extrabold leading-[1.05] tracking-[-0.03em]">{q.title}</h2>
+                    <p className="mt-1 text-xs leading-snug text-muted">{sub}</p>
+                  </div>
+
+                  <div className={`grid gap-[7px] px-1.5 pb-1.5 pt-2.5 ${yesNo ? "grid-cols-2" : "grid-cols-2"}`}>
+                    {q.options.map((opt, i) => {
+                      const selected = myPick?.option_id === opt.id;
+                      const winner = q.winners.includes(opt.id);
+                      return (
+                        <button
+                          key={opt.id}
+                          disabled={locked || busy === q.id}
+                          onClick={() => pick(q, opt.id)}
+                          aria-pressed={selected}
+                          className={`relative overflow-hidden rounded-[14px] border-[1.5px] px-3 text-left font-bold leading-tight transition-colors ${
+                            yesNo ? "min-h-[84px] text-xl font-display font-extrabold" : "min-h-[48px] py-3 text-[14.5px]"
+                          } ${
+                            selected
+                              ? "border-[#ff7cc0] bg-rani text-white"
+                              : "border-[#4a3590] bg-[#352270] hover:bg-[#3d2a7a] disabled:hover:bg-[#352270]"
+                          } ${winner ? "ring-[3px] ring-marigold ring-offset-2 ring-offset-[#22134d]" : ""} ${
+                            settled && !winner && !selected ? "opacity-50" : ""
                           }`}
-                          style={{ width: `${armyTop ? (100 * a.n) / armyTop : 0}%` }}
-                        />
-                        <span className="relative w-5 text-sm font-bold tabular-nums opacity-70">{i + 1}</span>
-                        <span className="relative flex-1 truncate font-display text-[1.05rem] font-bold">
-                          {a.label}
-                          {yours && (
-                            <span className="ml-2 text-xs font-extrabold opacity-90">
-                              {counted ? t.armyYours : t.armyGuest}
+                        >
+                          {showPct && (
+                            <span
+                              aria-hidden
+                              className="absolute inset-y-0 left-0 bg-white/[0.08] transition-[width] duration-700"
+                              style={{ width: `${split[i]}%` }}
+                            />
+                          )}
+                          <span className="relative flex items-center justify-between gap-2">
+                            <span className="min-w-0">{opt.label}</span>
+                            {selected && !showPct && <span aria-hidden>✓</span>}
+                            {showPct && <span className="shrink-0 font-display text-sm font-extrabold">{split[i]}%</span>}
+                          </span>
+                          {winner && (
+                            <span className="relative mt-1 block text-[11px] font-extrabold text-marigold">
+                              {selected ? "You called it" : "Result"}
                             </span>
                           )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="space-y-2 px-2.5 pb-1 pt-1.5 text-[13px] text-muted">
+                    {changed === q.id && <p className="font-semibold text-marigold">Pick changed</p>}
+                    {myPick && !isPoll && !settled && q.status !== "void" && (
+                      <p className="flex flex-wrap items-center justify-between gap-2">
+                        <span>
+                          Your pick:{" "}
+                          <strong className="text-ink">{q.options.find((o) => o.id === myPick.option_id)?.label}</strong>
+                          {" · "}
+                          <strong className="text-marigold">+{(myPick.tier_points ?? 75) * (myPick.doubled ? 2 : 1)} if right</strong>
                         </span>
-                        <span className="relative font-display text-[1.05rem] font-extrabold tabular-nums">{a.n}</span>
-                      </a>
-                    </li>
-                  );
-                })}
-              </ol>
-              {army.length > 4 && (
-                <button
-                  onClick={() => setAllArmy((v) => !v)}
-                  className="px-1 text-sm font-bold text-muted underline underline-offset-4 hover:text-ink"
-                >
-                  {allArmy ? "Show top 4" : `Show all ${army.length}`}
-                </button>
-              )}
-              <Link
-                href={`/${featured.slug}`}
-                className="block px-1 text-sm font-bold text-muted underline underline-offset-4 hover:text-ink"
-              >
-                Full {featured.name} prediction page
-              </Link>
-              {armyTotal === 0 && (
-                <p className="px-1 text-sm text-muted">{t.armyEmpty}</p>
-              )}
-              {myWinnerLabel && signedIn && origin && (
-                <div className="space-y-2 px-1 pt-1">
-                  <p className="text-sm font-semibold">Rally the {myWinnerLabel} army</p>
-                  <ShareButtons
-                    url={`${origin}/play/${featured.slug}`}
-                    text={t.armyShare(myWinnerLabel ?? "", myWinnerCount, featured.name)}
-                    kind="army"
-                  />
-                </div>
-              )}
-              {myWinnerLabel && !signedIn && (
-                <p className="px-1 text-sm font-semibold text-marigold">
-                  {t.armyKaccha(myWinnerLabel ?? "")}
-                </p>
-              )}
-            </div>
-          )}
-          {!finale && house.length > 0 && houseEvent && (
-            <div className="space-y-2.5">
-              <p className="text-sm font-bold text-muted">{house.length} still in the house</p>
-              <ul className="flex flex-wrap gap-1.5">
-                {house.map((name) => (
-                  <li key={name}>
-                    <a
-                      href={`#e-${houseEvent.id}`}
-                      onClick={() => track("hero_tap", { name })}
-                      className="inline-flex rounded-full bg-violet-2 px-3 py-1.5 font-display text-sm font-bold hover:bg-violet-3"
-                    >
-                      {name}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </section>
-      )}
-
-      <header className="space-y-3">
-        {signedIn && displayName && (
-          <p className="font-display text-xl font-bold">{t.greet(displayName)}</p>
-        )}
-        {!featured && (
-          <h1 className="font-display text-[2.35rem] font-extrabold leading-[0.95] tracking-[-0.035em]">
-            {t.taglineShort}
-          </h1>
-        )}
-        <div className="flex flex-wrap gap-2 text-sm font-bold">
-          {signedIn && stats && (
-            <>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-2 px-3.5 py-2 text-marigold">
-                <Flame />
-                <span className="text-ink">
-                  {stats.streak} {stats.streak === 1 ? "call" : "calls"} in a row
-                </span>
-              </span>
-              <span className="inline-flex items-center rounded-full bg-violet-2 px-3.5 py-2">
-                {stats.points} points
-              </span>
-            </>
-          )}
-          {nextLock && (
-            <span className="inline-flex items-center gap-2 rounded-full bg-violet-2 px-3.5 py-2">
-              <span className="h-2 w-2 rounded-full bg-marigold" aria-hidden />
-              <span suppressHydrationWarning>
-                {unpicked > 0
-                  ? `${unpicked} left to pick, next lock in ${timeLeft(nextLock, now)}`
-                  : `All ${openCount} picked, next lock in ${timeLeft(nextLock, now)}`}
-              </span>
-            </span>
-          )}
-        </div>
-        {!signedIn && ready && (
-          <p className="text-sm leading-relaxed text-muted">
-            {t.intro}
-          </p>
-        )}
-      </header>
-
-      {seasons.length > 1 && (
-        <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]" role="tablist">
-          {[{ id: "all", label: "Sab shows" }, ...seasons.map((s) => ({ id: s.id, label: s.name }))].map(
-            (t) => (
-              <button
-                key={t.id}
-                role="tab"
-                aria-selected={tab === t.id}
-                onClick={() => setTab(t.id)}
-                className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold ${
-                  tab === t.id ? "bg-ink text-violet" : "bg-violet-2 text-ink hover:bg-violet-3"
-                }`}
-              >
-                {t.label}
-              </button>
-            ),
-          )}
-        </div>
-      )}
-
-      {(todayPolls.length > 0 || pastPolls.length > 0) && (
-        <section className="space-y-3" aria-label="Daily poll">
-          {todayPolls.map((poll) => {
-            const ps = seasonById[poll.season_id];
-            const pt = copy(langFor(ps));
-            const counts = crowd[poll.id] ?? {};
-            const total = Object.values(counts).reduce((a, b) => a + b, 0);
-            const voted = mine[poll.id]?.option_id;
-            const shares = wholeShares(poll.options.map((o) => counts[o.id] ?? 0));
-            return (
-              <article key={poll.id} className="space-y-3.5 rounded-[26px] border-2 border-marigold/70 bg-violet-2 p-4 pb-5">
-                <div className="flex items-center justify-between gap-3 px-1 text-xs font-bold">
-                  <span className="inline-flex items-center gap-1.5 text-marigold">
-                    <span className="h-2 w-2 rounded-full bg-marigold" aria-hidden />
-                    {pt.pollTitle}
-                    {seasons.length > 1 && tab === "all" && <span className="text-muted"> · {ps?.name}</span>}
-                  </span>
-                  <span suppressHydrationWarning className="text-muted">Ends in {timeLeft(poll.lock_at, now)}</span>
-                </div>
-                <h2 className="px-1 font-display text-[1.35rem] font-bold leading-[1.1] tracking-[-0.02em]">{poll.title}</h2>
-                <div className="grid grid-cols-2 gap-2">
-                  {poll.options.map((opt, i) => {
-                    const mineHere = voted === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        disabled={busy === poll.id}
-                        onClick={() => pick(poll, opt.id)}
-                        aria-pressed={mineHere}
-                        className={`relative overflow-hidden rounded-[16px] px-3 py-2.5 text-left text-[0.95rem] font-bold leading-tight transition-colors ${
-                          mineHere ? "bg-marigold text-violet" : "bg-violet-3/70 hover:bg-violet-3"
-                        }`}
-                      >
-                        {voted && (
-                          <span
-                            aria-hidden
-                            className={`absolute inset-y-0 left-0 transition-[width] duration-700 ease-out ${mineHere ? "bg-black/10" : "bg-white/[0.07]"}`}
-                            style={{ width: `${shares[i]}%` }}
-                          />
+                        {signedIn && !locked && (
+                          <button
+                            onClick={() => toggleDouble(q)}
+                            disabled={busy === q.id}
+                            className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold ${
+                              myPick.doubled ? "bg-marigold text-violet" : "border border-marigold/70 text-marigold"
+                            }`}
+                          >
+                            <Flame size={12} />
+                            {myPick.doubled ? "Doubled" : "Double down"}
+                          </button>
                         )}
-                        <span className="relative flex items-baseline justify-between gap-2">
-                          <span className="min-w-0 truncate">{opt.label}</span>
-                          {voted && <span className="shrink-0 font-display font-extrabold">{shares[i]}%</span>}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted">
-                  <span>{voted ? pt.pollVoted(total) : pt.pollNote}</span>
-                  {voted && origin && ps && (
-                    <a
-                      href={`https://wa.me/?text=${encodeURIComponent(`${pt.pollShare(poll.title)} ${origin}/play/${ps.slug}?s=wa`)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => track("share", { kind: "poll", channel: "whatsapp" })}
-                      className="rounded-full bg-[#25D366] px-3.5 py-1.5 text-xs font-bold text-[#0a2e17]"
-                    >
-                      Ask friends on WhatsApp
-                    </a>
-                  )}
-                </div>
-              </article>
-            );
-          })}
-          {pastPolls.map((poll) => {
-            const counts = crowd[poll.id] ?? {};
-            const rows = poll.options.map((o) => ({ label: o.label, n: counts[o.id] ?? 0 }));
-            const shares = wholeShares(rows.map((r) => r.n));
-            const top = rows.map((r, i) => ({ ...r, pct: shares[i] })).sort((a, b) => b.n - a.n)[0];
-            if (!top || top.n === 0) return null;
-            const pt = copy(langFor(seasonById[poll.season_id]));
-            return (
-              <p key={poll.id} className="px-1 text-sm text-muted">
-                {pt.pollYesterday(top.label, top.pct, poll.title)}
-              </p>
-            );
-          })}
-        </section>
-      )}
+                      </p>
+                    )}
+                    {myPick && settled && !isPoll && (
+                      <p>
+                        {q.winners.includes(myPick.option_id) ? (
+                          <strong className="text-marigold">You called it.</strong>
+                        ) : (
+                          <>
+                            <strong className="text-ink">Missed.</strong> It was{" "}
+                            {q.options.filter((o) => q.winners.includes(o.id)).map((o) => o.label).join(" and ")}. +5 for playing.
+                          </>
+                        )}
+                      </p>
+                    )}
+                    {challenger && (
+                      <p>
+                        {theirs[q.id]
+                          ? `${challenger.name} picked ${theirs[q.id]}.`
+                          : myPick
+                            ? `${challenger.name} hasn't picked this one yet.`
+                            : `Pick to see ${challenger.name}'s call.`}
+                      </p>
+                    )}
+                    {!myPick && !locked && origin && (
+                      <a
+                        href={reminderUrl(q.title, q.lock_at, featured ? `${origin}/play/${featured.slug}` : origin)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => track("remind", { event: q.id })}
+                        className="inline-block text-xs font-bold text-marigold underline-offset-4 hover:underline"
+                      >
+                        Remind me before it locks
+                      </a>
+                    )}
+                  </div>
 
-      {visible.length === 0 && (
+                  <div className="flex items-center justify-between px-2.5 pb-2 pt-1 text-[13px] font-bold">
+                    <button
+                      onClick={() => goTo(activeTab, Math.max(0, qIdx - 1))}
+                      disabled={qIdx === 0}
+                      className="py-1.5 text-muted disabled:opacity-30"
+                    >
+                      ‹ Prev
+                    </button>
+                    <button
+                      onClick={() => {
+                        goTo(activeTab, Math.min(qList.length - 1, qIdx + 1));
+                        track("next_pick", { from: q.id });
+                      }}
+                      disabled={qIdx >= qList.length - 1}
+                      className="py-1.5 text-ink disabled:opacity-30"
+                    >
+                      Next question ›
+                    </button>
+                  </div>
+                </div>
+              );
+            })()
+          ) : (
+            <p className="px-3 py-8 text-center text-sm text-muted">
+              {activeTab === "daily" ? "Today's poll goes up soon." : "Nothing here right now. New questions go up before the next episode."}
+            </p>
+          )}
+        </section>
+      ) : (
         <p className="rounded-[26px] bg-violet-2 p-8 text-center text-muted">
           No picks are open right now. The next one goes up before the next eviction.
         </p>
       )}
 
-      <div className="space-y-4">
-        {visible.map((event) => {
-          const locked = isLocked(event);
-          const myPick = mine[event.id];
-          const counts = crowd[event.id] ?? {};
-          const total = Object.values(counts).reduce((a, b) => a + b, 0);
-          const mineCounted = signedIn && !!myPick;
-          const othersTotal = Math.max(0, total - (mineCounted ? 1 : 0));
-          const othersFor = (optId: string) =>
-            Math.max(0, (counts[optId] ?? 0) - (mineCounted && myPick?.option_id === optId ? 1 : 0));
-          const enough = othersTotal >= MIN_SAMPLE;
-          const showSplit = (!!myPick || locked) && othersTotal > 0;
-          const yesNo = isYesNo(event);
-          const season = seasonById[event.season_id];
-          const tc = copy(langFor(season));
-          const msLeft = new Date(event.lock_at).getTime() - now;
-          const urgent = !locked && msLeft < 24 * 3600 * 1000;
-
-          const timer =
-            event.status === "settled"
-              ? "Result is in"
-              : event.status === "void"
-                ? "Cancelled, no points"
-                : locked
-                  ? "Locked, result soon"
-                  : `Ends in ${timeLeft(event.lock_at, now)}`;
-
-          return (
-            <article key={event.id} id={`e-${event.id}`} className="scroll-mt-6 space-y-4 overflow-hidden rounded-[26px] bg-violet-2 p-4 pb-5">
-              <div
-                className="relative -mx-4 -mt-4 flex min-h-[132px] flex-col justify-end overflow-hidden px-5 pb-4 pt-5 text-white"
-                style={{ background: bandFor(season, seasons) }}
-              >
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute -right-2 -top-6 select-none font-display text-[8.5rem] font-extrabold leading-none tracking-[-0.06em] text-white/15"
-                >
-                  {showTag(season)}
-                </span>
-                <span className="relative flex items-center justify-between gap-3 text-xs font-bold">
-                  <span className="opacity-90">{season?.name ?? season?.show_name}</span>
-                  <span suppressHydrationWarning className={urgent ? "rounded-full bg-black/25 px-2 py-0.5" : "opacity-90"}>{timer}</span>
-                </span>
-                <h2 className="relative mt-1.5 font-display text-[1.6rem] font-extrabold leading-[1.04] tracking-[-0.03em]">
-                  {event.title}
-                </h2>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                {(() => {
-                  const split = wholeShares(event.options.map((o) => othersFor(o.id)));
-                  return event.options.map((opt, idx) => {
-                  const selected = myPick?.option_id === opt.id;
-                  const winner = event.winners.includes(opt.id);
-                  const n = othersFor(opt.id);
-                  const pct = split[idx];
-                  const pakka = selected && signedIn;
-                  const kaccha = selected && !signedIn;
-                  const tone = pakka
-                    ? "bg-rani text-white"
-                    : kaccha
-                      ? "bg-violet-3 outline-2 outline-dashed outline-rani -outline-offset-2"
-                      : "bg-violet-3/70 hover:bg-violet-3 disabled:hover:bg-violet-3/70";
-                  const ring = winner ? "ring-[3px] ring-marigold ring-offset-2 ring-offset-violet-2" : "";
-                  const stamp = (pakka || kaccha) && (
-                    <span
-                      key={`${opt.id}-${signedIn}`}
-                      className={`stamp whitespace-nowrap rounded-md border-2 px-1.5 py-px font-display text-xs font-extrabold ${
-                        pakka ? "border-marigold text-marigold" : "border-rani text-rani"
-                      }`}
-                    >
-                      {pakka ? (myPick?.doubled ? tc.stampSavedX2 : tc.stampSaved) : tc.stampGuest}
-                    </span>
-                  );
-                  const fill = showSplit && (
-                    <span
-                      aria-hidden
-                      className={`absolute inset-y-0 left-0 transition-[width] duration-700 ease-out ${
-                        pakka ? "bg-black/15" : "bg-white/[0.07]"
-                      }`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  );
-
-                  if (yesNo) {
-                    return (
-                      <button
-                        key={opt.id}
-                        disabled={locked || busy === event.id}
-                        onClick={() => pick(event, opt.id)}
-                        aria-pressed={selected}
-                        className={`relative flex min-h-[122px] flex-col justify-between gap-3 overflow-hidden rounded-[20px] p-4 text-left transition-colors ${tone} ${ring}`}
-                      >
-                        {fill}
-                        <span className="relative flex flex-col items-start gap-2">
-                          <span className="font-display text-[1.7rem] font-extrabold leading-none tracking-[-0.02em]">
-                            {opt.label}
-                          </span>
-                          {stamp}
-                        </span>
-                        <span className="relative text-sm font-bold opacity-85">
-                          {winner
-                            ? selected
-                              ? "You called it"
-                              : "Result"
-                            : selected && event.status === "settled"
-                              ? "Missed"
-                              : showSplit
-                              ? `${pct}% / ${n} ${n === 1 ? "fan" : "fans"}`
-                              : locked
-                                ? " "
-                                : "Tap to pick"}
-                        </span>
-                      </button>
-                    );
-                  }
-
-                  // Contestant tile: bold colour block, oversized initials, points it pays shown up front.
-                  const share = othersTotal > 0 ? othersFor(opt.id) / othersTotal : 0;
-                  const pays = 50 + Math.round(50 * (1 - share));
-                  const settled = event.status === "settled";
-                  const dim = settled && !winner ? "opacity-45" : locked && !selected && !winner ? "opacity-70" : "";
-                  const mark = pakka
-                    ? "ring-[3px] ring-white ring-offset-2 ring-offset-violet-2"
-                    : kaccha
-                      ? "outline-[3px] outline-dashed outline-white -outline-offset-[6px]"
-                      : "";
-                  return (
-                    <button
-                      key={opt.id}
-                      disabled={locked || busy === event.id}
-                      onClick={() => pick(event, opt.id)}
-                      aria-pressed={selected}
-                      style={{ background: TILE_COLORS[idx % TILE_COLORS.length] }}
-                      className={`relative flex min-h-[128px] flex-col justify-between gap-2 overflow-hidden rounded-[22px] p-3 text-left text-white transition-[transform,opacity] active:scale-[0.97] ${mark} ${ring} ${dim}`}
-                    >
-                      <span
-                        aria-hidden
-                        className="pointer-events-none absolute -bottom-2 -left-2 select-none font-display text-[6.5rem] font-extrabold leading-[0.8] tracking-[-0.07em] text-white/20"
-                      >
-                        {initials(opt.label)}
-                      </span>
-                      {showSplit && (
-                        <span
-                          aria-hidden
-                          className="absolute inset-x-0 bottom-0 bg-black/20 transition-[height] duration-700 ease-out"
-                          style={{ height: `${pct}%` }}
-                        />
-                      )}
-                      <span className="relative flex items-start justify-between gap-1.5">
-                        <span>{stamp}</span>
-                        {winner ? (
-                          <span className="rounded-full bg-marigold px-2 py-0.5 font-display text-xs font-extrabold text-ink">
-                            {selected ? "Called it" : "Result"}
-                          </span>
-                        ) : selected && settled ? (
-                          <span className="rounded-full bg-black/30 px-2 py-0.5 text-xs font-bold">Missed</span>
-                        ) : (
-                          !locked && (
-                            <span className="rounded-full bg-black/25 px-2 py-0.5 font-display text-sm font-extrabold">+{pays}</span>
-                          )
-                        )}
-                      </span>
-                      <span className="relative flex flex-col gap-0.5">
-                        <span className="font-display text-[1.15rem] font-extrabold leading-[1.05] tracking-[-0.02em]">{opt.label}</span>
-                        <span className="text-xs font-semibold opacity-85">
-                          {showSplit ? `${pct}% of fans` : locked ? "\u00a0" : "Tap to pick"}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                  });
-                })()}
-              </div>
-
-              <div className="space-y-2.5 px-1 text-sm leading-relaxed text-muted">
-                {changed === event.id && <p className="font-semibold text-marigold">Pick changed</p>}
-
-                {myPick && !locked && event.status === "open" &&
-                  (() => {
-                    // What's at stake: points shrink the more fans share the call (50 + 50 x share not with you).
-                    const label = event.options.find((o) => o.id === myPick.option_id)?.label ?? "";
-                    const share = othersTotal > 0 ? othersFor(myPick.option_id) / othersTotal : 0;
-                    const pts = 50 + Math.round(50 * (1 - share));
-                    const pctShown = othersTotal > 0 ? Math.round(share * 100) : null;
-                    const page = season ? `${origin}/play/${season.slug}` : origin;
-                    return (
-                      <div className="space-y-1.5">
-                        <p className="font-semibold text-ink">
-                          {tc.stakes(pctShown, label, pts)}
-                          {!signedIn && (
-                            <>
-                              {" "}
-                              <button
-                                onClick={() => {
-                                  setSheetOpen(true);
-                                  track("stakes_signin", { event: event.id });
-                                }}
-                                className="font-bold text-marigold underline underline-offset-4"
-                              >
-                                {tc.stakesGuest}
-                              </button>
-                            </>
-                          )}
-                        </p>
-                        {origin && (
-                          <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold">
-                            <a
-                              href={`https://wa.me/?text=${encodeURIComponent(tc.waText(event.title, label, `${page}?s=wa`))}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={() => track("pick_wa", { event: event.id })}
-                              className="text-marigold underline-offset-4 hover:underline"
-                            >
-                              {tc.saveWa}
-                            </a>
-                            {pushAsk ? (
-                              <button
-                                onClick={() => askPush(event.id)}
-                                disabled={pushState === "busy"}
-                                className="font-bold text-marigold underline-offset-4 hover:underline"
-                              >
-                                Notify me when the result is in
-                              </button>
-                            ) : pushState === "on" ? (
-                              <span className="text-ink">Notifications on. We&apos;ll ping you with the result.</span>
-                            ) : (
-                              <a
-                                href={BRAND.whatsappChannel}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={() => track("wa_channel", { from: "pick" })}
-                                className="text-marigold underline-offset-4 hover:underline"
-                              >
-                                Get the result on WhatsApp
-                              </a>
-                            )}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })()}
-
-                {justPicked === event.id &&
-                  (() => {
-                    const open = visible.filter((e) => e.id !== event.id && !isLocked(e) && !mine[e.id]);
-                    const next = open[0];
-                    return next ? (
-                      <a
-                        href={`#e-${next.id}`}
-                        onClick={(ev) => {
-                          ev.preventDefault();
-                          document.getElementById(`e-${next.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
-                          setJustPicked(null);
-                          track("next_pick", { from: event.id });
-                        }}
-                        className="flex items-center justify-between gap-3 rounded-[16px] bg-ink px-4 py-3 font-display font-bold text-violet"
-                      >
-                        <span className="min-w-0 truncate">
-                          {tc.nextPick(open.length)}: {next.title}
-                        </span>
-                        <span aria-hidden>↓</span>
-                      </a>
-                    ) : (
-                      <p className="font-semibold text-ink">
-                        All picked. Results show up here{signedIn ? " and in your email" : ""}.
-                      </p>
-                    );
-                  })()}
-
-                {myPick && !signedIn && <p>{tc.guestPickNote}</p>}
-
-                {myPick && event.status === "settled" &&
-                  (() => {
-                    // Finished pick: say how it went, not how many fans picked it.
-                    const called = event.winners.includes(myPick.option_id);
-                    const winnerLabels = event.options.filter((o) => event.winners.includes(o.id)).map((o) => o.label).join(" and ");
-                    const right = event.winners.reduce((sum, id) => sum + othersFor(id), 0);
-                    return (
-                      <p>
-                        {called ? (
-                          <strong className="text-marigold">You called it.</strong>
-                        ) : (
-                          <>
-                            <strong className="text-ink">Missed.</strong> It was {winnerLabels}.
-                          </>
-                        )}{" "}
-                        {othersTotal > 0 &&
-                          `${right} of ${othersTotal} other ${othersTotal === 1 ? "fan" : "fans"} got it right.`}
-                      </p>
-                    );
-                  })()}
-
-                {myPick && signedIn && locked && event.status !== "settled" && (
-                  <p>
-                    {enough ? (
-                      <>
-                        <strong className="text-ink">
-                          {Math.round((othersFor(myPick.option_id) / othersTotal) * 100)}% of other fans
-                        </strong>{" "}
-                        made the same call.
-                      </>
-                    ) : (
-                      <>
-                        You&apos;re one of the first <strong className="text-ink">{total}</strong>{" "}
-                        {total === 1 ? "fan" : "fans"} to call this
-                        {othersTotal > 0 &&
-                          `, and ${othersFor(myPick.option_id)} of the other ${othersTotal} picked the same`}
-                        .
-                      </>
-                    )}
-                  </p>
-                )}
-
-                {challenger && (
-                  <p>
-                    {theirs[event.id]
-                      ? `${challenger.name} picked ${theirs[event.id]}.`
-                      : myPick
-                        ? `${challenger.name} hasn't picked this one yet.`
-                        : `Pick to see ${challenger.name}'s call.`}
-                  </p>
-                )}
-
-                <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                  {signedIn && myPick && !locked && (
-                    <button
-                      onClick={() => toggleDouble(event)}
-                      disabled={busy === event.id}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-bold ${
-                        myPick.doubled ? "bg-marigold text-violet" : "border border-marigold/70 text-marigold"
-                      }`}
-                    >
-                      <Flame size={14} />
-                      {myPick.doubled ? "Doubled down" : "Double down"}
-                    </button>
-                  )}
-                  {signedIn && myPick && (
-                    <Link
-                      href={`/p/${myPick.id}`}
-                      className="rounded-full border border-white/20 px-3.5 py-2 text-sm font-semibold text-ink hover:border-white/50"
-                    >
-                      {tc.proof}
-                    </Link>
-                  )}
-                </div>
-
-                {signedIn && myPick?.doubled && !locked && (
-                  <p className="text-xs">Right: double points. Wrong: minus 25. One Double Down per week.</p>
-                )}
-              </div>
-
-              {!locked && event.status === "open" && (
-                <p className="flex items-center justify-between gap-3 px-1 text-xs text-muted">
-                  <span>Locks {formatIST(event.lock_at)}</span>
-                  {origin && !myPick && (
-                    <a
-                      href={reminderUrl(event.title, event.lock_at, season ? `${origin}/play/${season.slug}` : origin)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => track("remind", { event: event.id })}
-                      className="font-bold text-marigold underline-offset-4 hover:underline"
-                    >
-                      Remind me
-                    </a>
-                  )}
-                </p>
-              )}
-            </article>
-          );
-        })}
+      <div className="grid grid-cols-2 gap-2.5">
+        <Link href="/leaderboard" className="rounded-2xl bg-violet-2 py-3 text-center text-sm font-bold hover:bg-violet-3">
+          Full leaderboard
+        </Link>
+        <Link href="/me" className="rounded-2xl bg-violet-2 py-3 text-center text-sm font-bold hover:bg-violet-3">
+          My picks
+        </Link>
       </div>
+      <p className="text-center text-[11px] text-muted/80">Fan predictions. Not the official show, channel or vote.</p>
+
+      {sheet && sheetEvent && (
+        <div className="fixed inset-0 z-40 flex items-end justify-center" role="dialog" aria-modal="true" aria-label="Pick locked in">
+          <button aria-label="Close" onClick={() => setPickSheet(null)} className="absolute inset-0 bg-black/60" />
+          <div className="relative w-full max-w-[34rem] space-y-3 rounded-t-[28px] bg-[#fbf4ff] px-5 pb-6 pt-2.5 text-[#1c1042] motion-safe:animate-[sheetup_.25s_ease-out]">
+            <div className="mx-auto mb-1 h-1.5 w-10 rounded-full bg-black/15" />
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[13px] font-bold text-[#6b5a99]">{sheet.kicker}</p>
+                <p className="font-display text-[1.75rem] font-extrabold leading-none tracking-[-0.03em]">{sheet.big}</p>
+              </div>
+              <span
+                className={`mt-1 shrink-0 -rotate-3 rounded-xl px-3 py-1.5 text-xs font-extrabold ${
+                  sheet.tier === "dark" ? "bg-rani text-white" : sheet.tier === "leader" ? "bg-[#3d2a74] text-[#fbf4ff]" : "bg-[#1c1042] text-marigold"
+                }`}
+              >
+                {sheet.tag}
+              </span>
+            </div>
+            <p className="text-[15px] leading-snug">{sheet.body}</p>
+            <div className="flex items-baseline justify-between rounded-2xl bg-[#efe6fb] px-3.5 py-3">
+              <span className="text-[13px] font-extrabold">If you&apos;re right</span>
+              <span className="font-display text-[1.4rem] font-extrabold text-rani">+{sheet.pts * (sheetPick?.doubled ? 2 : 1)}</span>
+            </div>
+            <p className="-mt-1 text-center text-xs text-[#6b5a99]">Plus 5 just for playing, right or wrong.</p>
+            <div className="flex gap-2.5">
+              {origin && (
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(sheet.shareText)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => track("pick_wa", { event: sheetEvent.id, from: "sheet" })}
+                  className="flex min-h-[50px] flex-1 items-center justify-center rounded-2xl bg-[#25d366] px-2 text-center font-display text-[15px] font-extrabold text-[#0b2b17]"
+                >
+                  {sheet.shareLabel}
+                </a>
+              )}
+              <button
+                onClick={() => {
+                  goNext();
+                  track("sheet_next", { event: sheetEvent.id });
+                }}
+                className="min-h-[50px] flex-1 rounded-2xl bg-[#1c1042] font-display text-[15px] font-extrabold text-white"
+              >
+                Next ›
+              </button>
+            </div>
+            {pushAsk ? (
+              <button
+                onClick={() => askPush(sheetEvent.id)}
+                disabled={pushState === "busy"}
+                className="w-full text-center text-[13px] font-bold text-[#1c1042] underline underline-offset-4"
+              >
+                Notify me when the result is in
+              </button>
+            ) : pushState === "on" ? (
+              <p className="text-center text-[13px] text-[#6b5a99]">Notifications on. We&apos;ll ping you with the result.</p>
+            ) : null}
+            {!signedIn && (
+              <p className="text-center text-[13px] text-[#6b5a99]">
+                Guest picks score 0.{" "}
+                <button
+                  onClick={() => {
+                    setPickSheet(null);
+                    setSheetOpen(true);
+                    track("stakes_signin", { event: sheetEvent.id, from: "sheet" });
+                  }}
+                  className="font-bold text-[#1c1042] underline underline-offset-4"
+                >
+                  Sign in to keep this pick
+                </button>
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       {error && (
         <p role="alert" className="rounded-2xl bg-rani/20 p-4 text-sm font-semibold text-ink">
@@ -1124,25 +987,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
         </p>
       )}
 
-      {ready && signedIn && pickedCount > 0 && origin && (
-        <section className="space-y-3 rounded-[26px] bg-violet-2 p-6">
-          <h2 className="font-display text-2xl font-bold tracking-[-0.02em]">Bring your people</h2>
-          <p className="text-sm leading-relaxed text-muted">
-            Challenge one friend, or{" "}
-            <Link href="/me" className="font-semibold text-ink underline underline-offset-4">
-              start a league
-            </Link>{" "}
-            for the whole group.
-          </p>
-          <ShareButtons
-            url={`${origin}/vs/${user!.id}`}
-            text={t.challenge}
-            kind="challenge"
-          />
-        </section>
-      )}
-
-      {ready && pickedCount > 0 && !signedIn && reveal.length === 0 && !sheetOpen && (
+      {ready && pickedCount > 0 && !signedIn && reveal.length === 0 && !sheetOpen && !pickSheet && (
         <>
           {/* Collapsed: one line, so the next pick stays visible. Tap to open the full sign-in panel. */}
           <div className="h-20" aria-hidden />
@@ -1262,7 +1107,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                     )}
                   </span>
                   <span className="shrink-0 text-right font-display text-lg font-extrabold">
-                    {r.is_correct ? `+${r.points ?? 0}` : r.points ? r.points : "Galat"}
+                    {r.is_correct ? `+${r.points ?? 0}` : r.points && r.points < 0 ? r.points : "Galat"}
                   </span>
                 </li>
               ))}

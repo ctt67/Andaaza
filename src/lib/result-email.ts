@@ -16,6 +16,7 @@ export type Pending = {
   winners: string | null;
   points: number;
   doubled: boolean;
+  called?: boolean;
 };
 
 export type Open = { title: string; lock_at: string; slug: string; season: string };
@@ -45,7 +46,8 @@ export function composeResultEmail(
 ) {
   const hi = picks.every((p) => (p.show_language ?? "hi") === "hi");
   const name = picks[0].display_name;
-  const wins = picks.filter((p) => p.points > 0);
+  const isRight = (p: { points: number; called?: boolean }) => (p.called ?? p.points > 0);
+  const wins = picks.filter(isRight);
   const losses = picks.length - wins.length;
   const total = picks.reduce((t, p) => t + p.points, 0);
   const first = picks[0];
@@ -86,7 +88,7 @@ export function composeResultEmail(
 
   const rows = picks
     .map((p) => {
-      const right = p.points > 0;
+      const right = isRight(p);
       return `
       <tr><td colspan="2" style="padding:0 0 10px 0">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${C.row}" style="background:${C.row};border-radius:16px">
@@ -97,7 +99,7 @@ export function composeResultEmail(
               <div style="font-size:13px;color:${C.muted};padding-top:3px">Result: ${esc(p.winners ?? "")}</div>
             </td>
             <td align="right" valign="middle" style="padding:14px 16px;white-space:nowrap">
-              <span style="display:inline-block;font-family:${HEAD};font-size:20px;color:${right ? C.marigold : C.muted}">${right ? pts(p.points) : p.points < 0 ? pts(p.points) : hi ? "Galat" : "Missed"}</span>
+              <span style="display:inline-block;font-family:${HEAD};font-size:20px;color:${right ? C.marigold : C.muted}">${right ? pts(p.points) : `${hi ? "Galat" : "Missed"}${p.points ? ` (${pts(p.points)})` : ""}`}</span>
             </td>
           </tr>
         </table>
@@ -186,7 +188,7 @@ export function composeResultEmail(
     sub,
     "",
     ...picks.map(
-      (p) => `${p.points > 0 ? "✓" : "✗"} ${p.event_title} (${p.season_name})\n   ${hi ? "Tera pick" : "You"}: ${p.picked}. Result: ${p.winners}. ${pts(p.points)}`,
+      (p) => `${isRight(p) ? "✓" : "✗"} ${p.event_title} (${p.season_name})\n   ${hi ? "Tera pick" : "You"}: ${p.picked}. Result: ${p.winners}. ${pts(p.points)}`,
     ),
     "",
     rank ? (hi ? `Overall rank: #${rank}` : `Overall rank: #${rank}`) : "",

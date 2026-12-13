@@ -63,7 +63,7 @@ const JOURNEY: { when: string; text: string; chip: React.ReactNode; hot?: boolea
     hot: true,
     chip: (
       <span className="shrink-0 -rotate-6 rounded-[10px] border-[3px] border-marigold px-2.5 py-0.5 font-display text-lg font-extrabold text-marigold">
-        +91
+        +100
       </span>
     ),
   },
