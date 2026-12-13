@@ -37,7 +37,7 @@ export default async function ArmyPage({ params }: Props) {
   ]);
   const row = rows.find((r) => r.option_id === army);
   if (!row) notFound();
-  const me = auth.user && !auth.user.is_anonymous ? auth.user.id : null;
+  const me = auth.user?.id ?? null;
   const mine = await getMyArmy(supabase, season.id, me);
   const yours = mine === army;
 
@@ -78,7 +78,7 @@ export default async function ArmyPage({ params }: Props) {
 
       <section className="space-y-2">
         <h2 className="font-display text-lg font-bold">Top fans</h2>
-        {fans.length === 0 && <p className="text-sm text-muted">No signed-in fans yet. Be the first.</p>}
+        {fans.length === 0 && <p className="text-sm text-muted">No fans yet. Be the first.</p>}
         {fans.map((f) => (
           <div
             key={f.user_id}
@@ -87,7 +87,10 @@ export default async function ArmyPage({ params }: Props) {
             }`}
           >
             <span className="w-6 font-display font-extrabold text-muted">{f.rnk}</span>
-            <span className="min-w-0 flex-1 truncate font-bold">{f.is_me ? "You" : f.display_name}</span>
+            <span className="min-w-0 flex-1 truncate font-bold">
+              {f.is_me ? "You" : f.display_name}
+              {f.is_guest && <span className="ml-1.5 text-[11px] font-semibold opacity-70">guest</span>}
+            </span>
             <span className="font-display font-extrabold">{f.points} pts</span>
           </div>
         ))}

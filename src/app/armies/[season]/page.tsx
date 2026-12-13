@@ -29,7 +29,7 @@ export default async function ArmiesPage({ params, searchParams }: Props) {
   if (!season) notFound();
 
   const [{ data: auth }, rowsRaw] = await Promise.all([supabase.auth.getUser(), getArmies(supabase, season.id)]);
-  const me = auth.user && !auth.user.is_anonymous ? auth.user.id : null;
+  const me = auth.user?.id ?? null;
   const mine = await getMyArmy(supabase, season.id, me);
 
   const live = rowsRaw.filter((r) => !r.evicted);
@@ -131,7 +131,7 @@ export default async function ArmiesPage({ params, searchParams }: Props) {
         </Link>
       </div>
       <p className="text-xs text-muted">
-        Only signed-in players&apos; points count for armies. Switch your winner pick any time; your points move with you.
+        Guests count at half points. Switch your winner pick any time; your points move with you.
       </p>
     </div>
   );

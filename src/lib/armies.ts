@@ -14,6 +14,7 @@ export type ArmyRow = {
 export type ArmyFan = {
   user_id: string;
   display_name: string;
+  is_guest?: boolean;
   points: number;
   week_points: number;
   rnk: number;

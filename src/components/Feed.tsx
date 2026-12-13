@@ -204,7 +204,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   const [qIndex, setQIndex] = useState<Record<QTab, number>>({ daily: 0, week: 0, season: 0 });
   const [pickSheet, setPickSheet] = useState<string | null>(null);
   const [switchedFrom, setSwitchedFrom] = useState<Record<string, string>>({});
-  const [board, setBoard] = useState<{ user_id: string; display_name: string; points: number }[]>([]);
+  const [board, setBoard] = useState<{ user_id: string; display_name: string; points: number; is_guest?: boolean }[]>([]);
   const [startedAt, setStartedAt] = useState(false);
   const [boardLoaded, setBoardLoaded] = useState(false);
   const [armyPts, setArmyPts] = useState<Record<string, number>>({});
@@ -260,7 +260,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
     if (!boardSeason) return;
     void (async () => {
       const { data } = await supabase.rpc("get_leaderboard", { p_season: null });
-      setBoard(((data ?? []) as { user_id: string; display_name: string; points: number }[]).map((r) => ({ ...r, points: Number(r.points) })));
+      setBoard(((data ?? []) as { user_id: string; display_name: string; points: number; is_guest?: boolean }[]).map((r) => ({ ...r, points: Number(r.points) })));
       setBoardLoaded(true);
       const { data: ar } = await supabase.rpc("army_standings", { p_season: boardSeason });
       const m: Record<string, number> = {};
@@ -349,7 +349,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
             setRevealShare(shares);
           }
         }
-        if (!current.is_anonymous) {
+        {
           await loadStats();
           const { data: board } = await supabase.rpc("get_leaderboard", { p_season: null });
           const idx = ((board ?? []) as { user_id: string }[]).findIndex((b) => b.user_id === current!.id);
@@ -568,7 +568,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
 
   const meId = user?.id;
   const top3 = board.slice(0, 3);
-  const myIdx = signedIn && meId ? board.findIndex((b) => b.user_id === meId) : -1;
+  const myIdx = meId ? board.findIndex((b) => b.user_id === meId) : -1;
   const myBoardPts = myIdx >= 0 ? board[myIdx].points : 0;
   const leaderLine = !boardLoaded
     ? "Who calls it best?"
@@ -747,7 +747,10 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                 {top3.map((r, i) => (
                   <div key={r.user_id} className="flex items-center gap-2 py-0.5 text-[13px]">
                     <span className={`w-5 font-display font-extrabold ${["text-marigold", "text-[#cfc2e8]", "text-[#d9906a]"][i]}`}>{i + 1}</span>
-                    <span className="min-w-0 flex-1 truncate font-semibold">{r.display_name}</span>
+                    <span className="min-w-0 flex-1 truncate font-semibold">
+                      {r.display_name}
+                      {r.is_guest && <span className="ml-1 text-[10px] font-bold text-muted">guest</span>}
+                    </span>
                     <span className="font-display font-extrabold">{r.points}</span>
                   </div>
                 ))}
@@ -1036,8 +1039,15 @@ export default function Feed({ events, seasons, displayName, challenger, initial
               <span className="text-[13px] font-extrabold">
                 If you&apos;re right <span className="font-semibold text-[#6b5a99]">(+5 either way)</span>
               </span>
-              <span className="font-display text-[1.4rem] font-extrabold text-rani">+{sheet.pts * (sheetPick?.doubled ? 2 : 1)}</span>
+              <span className="font-display text-[1.4rem] font-extrabold text-rani">
+                +{signedIn ? sheet.pts * (sheetPick?.doubled ? 2 : 1) : Math.round(sheet.pts / 2)}
+              </span>
             </div>
+            {!signedIn && (
+              <p className="-mt-1 text-center text-[13px] font-semibold text-[#6b5a99]">
+                Guest = half points. Signed in, this pick is worth +{sheet.pts}.
+              </p>
+            )}
             <div className="flex gap-2.5">
               {origin && (
                 <a
@@ -1071,9 +1081,17 @@ export default function Feed({ events, seasons, displayName, challenger, initial
             ) : pushState === "on" ? (
               <p className="text-center text-[13px] text-[#6b5a99]">Notifications on. We&apos;ll ping you with the result.</p>
             ) : null}
+            <a
+              href={BRAND.whatsappChannel}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => track("wa_channel", { from: "sheet", guest: !signedIn })}
+              className="block rounded-2xl border-2 border-[#25d366] px-3 py-2.5 text-center text-[14px] font-extrabold text-[#0b6b34]"
+            >
+              Result aate hi WhatsApp pe: join the channel
+            </a>
             {!signedIn && (
               <p className="text-center text-[13px] text-[#6b5a99]">
-                Guest picks score 0.{" "}
                 <button
                   onClick={() => {
                     setPickSheet(null);
@@ -1082,8 +1100,9 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                   }}
                   className="font-bold text-[#1c1042] underline underline-offset-4"
                 >
-                  Sign in to keep this pick
-                </button>
+                  Sign in for full points
+                </button>{" "}
+                and keep your picks safe.
               </p>
             )}
           </div>
@@ -1130,6 +1149,21 @@ export default function Feed({ events, seasons, displayName, challenger, initial
             <p className="text-sm font-medium leading-snug">
               {t.sheetBody(pickedCount !== 1, myWinnerLabel)}
             </p>
+            <ul className="space-y-1 rounded-2xl bg-violet/10 px-3.5 py-2.5 text-[13px] font-semibold leading-snug">
+              <li>✕ Half points on every pick</li>
+              <li>✕ Picks live only in this browser. Clear it or open Andaaza from another app and they&apos;re gone</li>
+              <li>✕ No result emails, and no playing from another phone</li>
+              <li>✓ Sign in and your past guest points double</li>
+            </ul>
+            <a
+              href={BRAND.whatsappChannel}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => track("wa_channel", { from: "kaccha_sheet" })}
+              className="block rounded-full bg-[#25D366] px-4 py-2.5 text-center text-sm font-bold text-[#0b2e17]"
+            >
+              Get results on the WhatsApp channel
+            </a>
             <label className="flex items-center gap-3 text-sm font-semibold">
               <input
                 type="checkbox"
@@ -1222,7 +1256,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
               ))}
             </ul>
 
-            {signedIn && rank.now && (
+            {rank.now && (
               <p className="flex items-baseline gap-2 font-semibold">
                 <span className="font-display text-2xl font-extrabold">#{rank.now}</span>
                 <span>
@@ -1239,7 +1273,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
               </p>
             )}
 
-            {signedIn && stats && stats.streak > 0 && (
+            {stats && stats.streak > 0 && (
               <p className="flex items-center gap-2 font-semibold">
                 <span className="text-marigold">
                   <Flame />
@@ -1249,7 +1283,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
               </p>
             )}
 
-            {signedIn && featured && myArmyId && revealPoints > 0 && (() => {
+            {featured && myArmyId && revealPoints > 0 && (() => {
               const i = armyRows.findIndex((a) => a.id === myArmyId);
               const mineA = armyRows[i];
               if (!mineA) return null;
@@ -1298,7 +1332,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                   }}
                   className="w-full rounded-full bg-violet px-5 py-3 font-display text-lg font-bold text-ink"
                 >
-                  Bank my points with Google
+                  Get full points with Google
                 </button>
               </div>
             ) : (

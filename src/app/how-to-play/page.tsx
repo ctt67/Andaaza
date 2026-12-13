@@ -138,7 +138,7 @@ export default function HowToPlayPage() {
             Change your mind? Switch your winner pick any time before the finale locks. Your points move with you. If your contestant
             is evicted, their army freezes, and you pick a new one to keep scoring.
           </p>
-          <p>Each show has its own armies. Only signed-in players&apos; points count.</p>
+          <p>Each show has its own armies. Guests count at half points.</p>
         </div>
       </section>
 
@@ -176,8 +176,21 @@ export default function HowToPlayPage() {
 
       <Card title="Guest or signed in">
         <p>
-          You can pick straight away as a guest, but <strong>guest picks score 0</strong>. Sign in with Google or pick a username to keep
-          your points, get on the leaderboards and join a fan army.
+          You can pick straight away as a guest. Guests are on the leaderboards and in fan armies, but at{" "}
+          <strong>half points</strong>. Sign in with Google or pick a username and you get full points, and your past guest points
+          double.
+        </p>
+        <p className="mt-2">Playing as a guest also means:</p>
+        <ul className="mt-1 list-disc space-y-1 pl-5">
+          <li>Your picks live only in that browser. Clear it, or open Andaaza from another app, and they&apos;re gone.</li>
+          <li>No result emails, and you can&apos;t play from another phone.</li>
+        </ul>
+        <p className="mt-2">
+          Signed in or not, join our{" "}
+          <a href={BRAND.whatsappChannel} target="_blank" rel="noopener noreferrer" className="font-bold text-ink underline underline-offset-4">
+            WhatsApp channel
+          </a>{" "}
+          to get every result.
         </p>
       </Card>
 

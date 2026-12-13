@@ -8,7 +8,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Leaderboard", alternates: { canonical: "/leaderboard" } };
 
-type Row = { user_id: string; display_name: string; points: number; correct: number };
+type Row = { user_id: string; display_name: string; points: number; correct: number; is_guest?: boolean };
 
 export default async function LeaderboardPage({
   searchParams,
@@ -56,7 +56,7 @@ export default async function LeaderboardPage({
           Sabse sahi andaaza
         </h1>
         <p className="max-w-[36ch] leading-snug text-muted">
-          Right calls score 50, 75 or 100: the fewer fans who picked it, the more you get. Plus 5 for every pick, right or wrong.
+          Right calls score 50, 75 or 100: the fewer fans who picked it, the more you get. Plus 5 for every pick, right or wrong. Guests get half.
           {season ? "" : " Every show adds up here."}
         </p>
         {auth.user && !auth.user.is_anonymous && (
@@ -169,12 +169,15 @@ export default async function LeaderboardPage({
                         <div className="space-y-1 px-3 pb-3">
                           <p className="text-xs text-muted">{a.week_points} pts this week</p>
                           {a.fansList.length === 0 ? (
-                            <p className="text-sm text-muted">No signed-in fans yet.</p>
+                            <p className="text-sm text-muted">No fans yet.</p>
                           ) : (
                             a.fansList.map((f) => (
                               <div key={f.user_id} className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${f.user_id === me ? "bg-rani/20" : ""}`}>
                                 <span className="w-5 text-muted">{f.rnk}</span>
-                                <span className="min-w-0 flex-1 truncate font-semibold">{f.user_id === me ? "You" : f.display_name}</span>
+                                <span className="min-w-0 flex-1 truncate font-semibold">
+                                  {f.user_id === me ? "You" : f.display_name}
+                                  {f.is_guest && <span className="ml-1.5 text-[11px] font-semibold opacity-70">guest</span>}
+                                </span>
                                 <span className="font-display font-extrabold">{f.points}</span>
                               </div>
                             ))
@@ -221,6 +224,7 @@ export default async function LeaderboardPage({
                 <span className="flex-1 truncate font-display text-lg font-bold">
                   {r.display_name}
                   {isMe && <span className="ml-2 text-sm font-semibold opacity-80">you</span>}
+                  {!isMe && r.is_guest && <span className="ml-1.5 text-[11px] font-semibold opacity-70">guest</span>}
                 </span>
                 <span className="text-right leading-tight">
                   <span className="block font-display text-xl font-extrabold">{Number(r.points)}</span>

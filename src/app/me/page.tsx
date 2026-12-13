@@ -6,6 +6,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { formatIST } from "@/lib/types";
 import { getLiveSeasons } from "@/lib/game";
 import { getArmies, getMyArmy } from "@/lib/armies";
+import { BRAND } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "You" };
@@ -31,11 +32,32 @@ export default async function MePage() {
   } = await supabase.auth.getUser();
 
   if (!user || user.is_anonymous) {
+    const { data: gs } = user ? await supabase.rpc("get_my_stats") : { data: null };
+    const guestPts = Number((gs as { points: number }[] | null)?.[0]?.points ?? 0);
     return (
-      <div className="space-y-8">
+      <div className="space-y-6">
         <h1 className="font-display text-[2.9rem] font-extrabold leading-[0.92] tracking-[-0.035em]">
           Mera andaaza
         </h1>
+        {user && (
+          <section className="space-y-2 rounded-[22px] bg-violet-2 p-4">
+            <p className="text-sm font-bold text-marigold">You&apos;re playing as a guest</p>
+            <p className="font-display text-3xl font-extrabold">{guestPts} pts</p>
+            <ul className="space-y-1 text-sm leading-snug text-muted">
+              <li>✕ Half points on every pick. Sign in and your points roughly double.</li>
+              <li>✕ Saved only in this browser. Clear it or open Andaaza from another app and it&apos;s gone.</li>
+              <li>✕ No result emails, and no playing from another phone.</li>
+            </ul>
+            <a
+              href={BRAND.whatsappChannel}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-1 block rounded-full bg-[#25D366] px-4 py-2.5 text-center text-sm font-bold text-[#0b2e17]"
+            >
+              Get every result on our WhatsApp channel
+            </a>
+          </section>
+        )}
         <SignInCard
           next="/me"
           title="Sign in to see your record"
