@@ -202,6 +202,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   const [qTab, setQTab] = useState<QTab | null>(null);
   const [qIndex, setQIndex] = useState<Record<QTab, number>>({ daily: 0, week: 0, season: 0 });
   const [pickSheet, setPickSheet] = useState<string | null>(null);
+  const [switchedFrom, setSwitchedFrom] = useState<Record<string, string>>({});
   const [board, setBoard] = useState<{ user_id: string; display_name: string; points: number }[]>([]);
   const [startedAt, setStartedAt] = useState(false);
   const [boardLoaded, setBoardLoaded] = useState(false);
@@ -388,6 +389,12 @@ export default function Feed({ events, seasons, displayName, challenger, initial
       }));
       track(pollIds.has(event.id) ? "poll_vote" : "pick", { event: event.id, guest: !!current.is_anonymous, change: !!previous });
       if (!pollIds.has(event.id)) {
+        setSwitchedFrom((m) => {
+          const n = { ...m };
+          if (previous && previous !== optionId) n[event.id] = previous;
+          else delete n[event.id];
+          return n;
+        });
         setJustPicked(event.id);
         setPickSheet(event.id);
         track("pick_sheet", { event: event.id, tier: data.tier ?? "" });
@@ -570,7 +577,9 @@ export default function Feed({ events, seasons, displayName, challenger, initial
       : "The #1 spot is empty. Take it."
     : myIdx === 0
       ? "You're #1. Everyone is coming for you."
-      : `${top3[0].display_name} is beating every ${featured?.name ?? ""} fan. Including you.`;
+      : myIdx > 0
+        ? `${myIdx} ${myIdx === 1 ? "fan is" : "fans are"} ahead of you on ${featured?.name ?? "this show"}. Catch them.`
+        : `These fans know ${featured?.name ?? "the show"} better than you. Prove them wrong.`;
 
   function goTo(tabKey: QTab, i: number) {
     setQTab(tabKey);
@@ -603,7 +612,15 @@ export default function Feed({ events, seasons, displayName, challenger, initial
     let body = "";
     let shareLabel = hi ? "Dost se pooch" : "Ask a friend";
     let shareText = `${sheetEvent.title} Mera andaaza: ${label}. Tera? ${page}?s=wa`;
-    if (kind === "army") {
+    const fromId = switchedFrom[sheetEvent.id];
+    const fromLabel = fromId ? sheetEvent.options.find((o) => o.id === fromId)?.label : undefined;
+    if (kind === "army" && fromLabel) {
+      kicker = `You left ${fromLabel} Army for`;
+      big = `${label} Army`;
+      body = `Your points came with you. ${fromLabel} Army just dropped your points, and ${label} Army gained them. Everything you score from now on counts for ${label}.`;
+      shareLabel = "Bring a friend";
+      shareText = `Main ab ${label} Army mein hoon. Tu kiske saath hai? ${page}?s=wa`;
+    } else if (kind === "army") {
       kicker = "You joined";
       big = `${label} Army`;
       body =

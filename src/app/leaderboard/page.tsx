@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getLiveSeasons } from "@/lib/game";
+import { getArmies, getArmyFans, type ArmyFan, type ArmyRow } from "@/lib/armies";
 import { ensureProfile } from "@/lib/profile";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -12,10 +13,11 @@ type Row = { user_id: string; display_name: string; points: number; correct: num
 export default async function LeaderboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ season?: string; period?: string }>;
+  searchParams: Promise<{ season?: string; period?: string; view?: string }>;
 }) {
   const supabase = await supabaseServer();
-  const { season: wanted, period } = await searchParams;
+  const { season: wanted, period, view } = await searchParams;
+  const armiesView = view === "armies";
   // "This week" counts points earned since Monday (IST), so newcomers can top a board right away.
   const week = period === "week";
   const seasons = await getLiveSeasons(supabase);
@@ -28,6 +30,19 @@ export default async function LeaderboardPage({
     supabase.auth.getUser(),
   ]);
   const rows = (data ?? []) as Row[];
+
+  // Armies view: every live show (or the chosen one), each army with its top fans.
+  const armyShows: { season: (typeof seasons)[number]; armies: (ArmyRow & { fansList: ArmyFan[] })[] }[] = armiesView
+    ? await Promise.all(
+        (season ? [season] : seasons).map(async (ss) => {
+          const armies = await getArmies(supabase, ss.id);
+          const withFans = await Promise.all(
+            armies.map(async (a) => ({ ...a, fansList: a.fans > 0 ? await getArmyFans(supabase, ss.id, a.option_id) : [] })),
+          );
+          return { season: ss, armies: withFans };
+        }),
+      )
+    : [];
   const me = auth.user?.id;
   await ensureProfile(supabase, auth.user);
 
@@ -41,7 +56,7 @@ export default async function LeaderboardPage({
           Sabse sahi andaaza
         </h1>
         <p className="max-w-[36ch] leading-snug text-muted">
-          50 points for every correct call, plus up to 50 more when few fans saw it coming.
+          Right calls score 50, 75 or 100: the fewer fans who picked it, the more you get. Plus 5 for every pick, right or wrong.
           {season ? "" : " Every show adds up here."}
         </p>
         {auth.user && !auth.user.is_anonymous && (
@@ -51,6 +66,29 @@ export default async function LeaderboardPage({
         )}
       </header>
 
+      <nav className="flex gap-1 rounded-2xl bg-violet-2 p-1" aria-label="Leaderboard type">
+        {[
+          { key: "players", name: "Players", on: !armiesView },
+          { key: "armies", name: "Fan armies", on: armiesView },
+        ].map((t) => {
+          const q = new URLSearchParams();
+          if (season) q.set("season", season.slug);
+          if (week && t.key === "players") q.set("period", "week");
+          if (t.key === "armies") q.set("view", "armies");
+          return (
+            <Link
+              key={t.key}
+              href={`/leaderboard${q.toString() ? `?${q}` : ""}`}
+              aria-current={t.on ? "page" : undefined}
+              className={`flex-1 rounded-xl py-2.5 text-center text-sm font-extrabold ${t.on ? "bg-ink text-violet" : "text-muted"}`}
+            >
+              {t.name}
+            </Link>
+          );
+        })}
+      </nav>
+
+      {!armiesView && (
       <nav className="flex gap-2" aria-label="Period">
         {[
           { key: "all", name: "All season", on: !week },
@@ -74,14 +112,15 @@ export default async function LeaderboardPage({
           );
         })}
       </nav>
+      )}
 
       {seasons.length > 1 && (
         <nav className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]" aria-label="Shows">
-          {[{ key: "all", name: "Overall", href: week ? "/leaderboard?period=week" : "/leaderboard", on: !season },
+          {[{ key: "all", name: armiesView ? "All shows" : "Overall", href: armiesView ? "/leaderboard?view=armies" : week ? "/leaderboard?period=week" : "/leaderboard", on: !season },
             ...seasons.map((s) => ({
               key: s.id,
               name: s.name,
-              href: `/leaderboard?season=${s.slug}${week ? "&period=week" : ""}`,
+              href: `/leaderboard?season=${s.slug}${armiesView ? "&view=armies" : week ? "&period=week" : ""}`,
               on: s.id === season?.id,
             }))].map((t) => (
             <Link
@@ -98,7 +137,67 @@ export default async function LeaderboardPage({
         </nav>
       )}
 
-      {rows.length === 0 ? (
+      {armiesView ? (
+        <div className="space-y-3">
+          <p className="text-sm leading-snug text-muted">
+            Your army is who you pick to win the show. When you call any question right, your points also go to your army.
+          </p>
+          {armyShows.map(({ season: ss, armies }, si) => {
+            const live = armies.filter((a) => !a.evicted);
+            const leader = live[0];
+            return (
+              <details key={ss.id} open={si === 0 || armyShows.length === 1} className="group rounded-[20px] bg-violet-2">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
+                  <span className="min-w-0">
+                    <span className="block font-display text-lg font-extrabold leading-tight">{ss.name}</span>
+                    <span className="block truncate text-xs text-muted">
+                      {leader && leader.points > 0 ? `${leader.label} Army leads with ${leader.points} pts` : "No army has scored yet"}
+                    </span>
+                  </span>
+                  <span aria-hidden className="text-lg text-muted transition-transform group-open:rotate-90">›</span>
+                </summary>
+                <ol className="space-y-1.5 px-2 pb-2">
+                  {live.map((a, i) => (
+                    <li key={a.option_id}>
+                      <details className="group/army rounded-2xl bg-violet-3/60">
+                        <summary className="flex cursor-pointer list-none items-center gap-3 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
+                          <span className="w-5 font-display font-extrabold text-muted">{i + 1}</span>
+                          <span className="min-w-0 flex-1 truncate font-display font-extrabold">{a.label} Army</span>
+                          <span className="font-display font-extrabold">{a.points} pts</span>
+                          <span aria-hidden className="text-muted transition-transform group-open/army:rotate-90">›</span>
+                        </summary>
+                        <div className="space-y-1 px-3 pb-3">
+                          <p className="text-xs text-muted">{a.week_points} pts this week</p>
+                          {a.fansList.length === 0 ? (
+                            <p className="text-sm text-muted">No signed-in fans yet.</p>
+                          ) : (
+                            a.fansList.map((f) => (
+                              <div key={f.user_id} className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${f.user_id === me ? "bg-rani/20" : ""}`}>
+                                <span className="w-5 text-muted">{f.rnk}</span>
+                                <span className="min-w-0 flex-1 truncate font-semibold">{f.user_id === me ? "You" : f.display_name}</span>
+                                <span className="font-display font-extrabold">{f.points}</span>
+                              </div>
+                            ))
+                          )}
+                          <Link href={`/armies/${ss.slug}/${a.option_id}`} className="inline-block pt-1 text-xs font-bold text-marigold underline underline-offset-4">
+                            Open {a.label} Army
+                          </Link>
+                        </div>
+                      </details>
+                    </li>
+                  ))}
+                  {armies.filter((a) => a.evicted).map((a) => (
+                    <li key={a.option_id} className="flex items-center justify-between px-3 py-2 text-sm text-muted">
+                      <span className="line-through decoration-2">{a.label} Army</span>
+                      <span>Out, frozen</span>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            );
+          })}
+        </div>
+      ) : rows.length === 0 ? (
         <p className="rounded-3xl bg-violet-2 p-8 text-center text-muted">
           {week
             ? "No points scored this week yet. The next result puts someone on top."
