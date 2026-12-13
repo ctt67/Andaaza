@@ -83,6 +83,26 @@ function wholeShares(counts: number[]): number[] {
   return out;
 }
 
+// Tile colours for contestant options, and a header band per show.
+const TILE_COLORS = ["#e5007d", "#7b3ff2", "#0d8a79", "#d9650a", "#2563eb", "#be185d", "#0e7490", "#9333ea"];
+const BANDS = [
+  "linear-gradient(135deg, #e5007d 0%, #7b3ff2 100%)",
+  "linear-gradient(135deg, #d9650a 0%, #be185d 100%)",
+  "linear-gradient(135deg, #0d8a79 0%, #2563eb 100%)",
+  "linear-gradient(135deg, #9333ea 0%, #0e7490 100%)",
+];
+function showTag(s?: Season): string {
+  if (!s) return "";
+  const words = (s.name || s.show_name || "").split(/\s+/).filter(Boolean);
+  const letters = words.filter((w) => !/^\d+$/.test(w)).map((w) => w[0]!.toUpperCase()).join("");
+  const num = words.find((w) => /^\d+$/.test(w)) ?? "";
+  return (letters + num).slice(0, 6);
+}
+function bandFor(s: Season | undefined, seasons: Season[]): string {
+  const i = s ? Math.max(0, seasons.findIndex((x) => x.id === s.id)) : 0;
+  return BANDS[i % BANDS.length]!;
+}
+
 function isYesNo(e: GameEvent): boolean {
   if (e.kind === "yesno") return true;
   const labels = e.options.map((o) => o.label.trim().toLowerCase());
@@ -753,17 +773,27 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                   : `Ends in ${timeLeft(event.lock_at, now)}`;
 
           return (
-            <article key={event.id} id={`e-${event.id}`} className="scroll-mt-6 space-y-4 rounded-[26px] bg-violet-2 p-4 pb-5">
-              <div className="flex items-center justify-between gap-3 px-1 text-xs font-bold">
-                <span className="text-muted">{season?.name ?? season?.show_name}</span>
-                <span suppressHydrationWarning className={urgent ? "text-[#ff7cc0]" : "text-muted"}>{timer}</span>
+            <article key={event.id} id={`e-${event.id}`} className="scroll-mt-6 space-y-4 overflow-hidden rounded-[26px] bg-violet-2 p-4 pb-5">
+              <div
+                className="relative -mx-4 -mt-4 flex min-h-[132px] flex-col justify-end overflow-hidden px-5 pb-4 pt-5 text-white"
+                style={{ background: bandFor(season, seasons) }}
+              >
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute -right-2 -top-6 select-none font-display text-[8.5rem] font-extrabold leading-none tracking-[-0.06em] text-white/15"
+                >
+                  {showTag(season)}
+                </span>
+                <span className="relative flex items-center justify-between gap-3 text-xs font-bold">
+                  <span className="opacity-90">{season?.name ?? season?.show_name}</span>
+                  <span suppressHydrationWarning className={urgent ? "rounded-full bg-black/25 px-2 py-0.5" : "opacity-90"}>{timer}</span>
+                </span>
+                <h2 className="relative mt-1.5 font-display text-[1.6rem] font-extrabold leading-[1.04] tracking-[-0.03em]">
+                  {event.title}
+                </h2>
               </div>
 
-              <h2 className="px-1 font-display text-[1.5rem] font-bold leading-[1.06] tracking-[-0.02em]">
-                {event.title}
-              </h2>
-
-              <div className={yesNo ? "grid grid-cols-2 gap-2.5" : "space-y-2"}>
+              <div className="grid grid-cols-2 gap-2.5">
                 {(() => {
                   const split = wholeShares(event.options.map((o) => othersFor(o.id)));
                   return event.options.map((opt, idx) => {
@@ -832,44 +862,58 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                     );
                   }
 
+                  // Contestant tile: bold colour block, oversized initials, points it pays shown up front.
+                  const share = othersTotal > 0 ? othersFor(opt.id) / othersTotal : 0;
+                  const pays = 50 + Math.round(50 * (1 - share));
+                  const settled = event.status === "settled";
+                  const dim = settled && !winner ? "opacity-45" : locked && !selected && !winner ? "opacity-70" : "";
+                  const mark = pakka
+                    ? "ring-[3px] ring-white ring-offset-2 ring-offset-violet-2"
+                    : kaccha
+                      ? "outline-[3px] outline-dashed outline-white -outline-offset-[6px]"
+                      : "";
                   return (
                     <button
                       key={opt.id}
                       disabled={locked || busy === event.id}
                       onClick={() => pick(event, opt.id)}
                       aria-pressed={selected}
-                      className={`relative flex w-full items-center gap-3.5 overflow-hidden rounded-[18px] px-3.5 py-3 text-left transition-colors ${tone} ${ring}`}
+                      style={{ background: TILE_COLORS[idx % TILE_COLORS.length] }}
+                      className={`relative flex min-h-[128px] flex-col justify-between gap-2 overflow-hidden rounded-[22px] p-3 text-left text-white transition-[transform,opacity] active:scale-[0.97] ${mark} ${ring} ${dim}`}
                     >
-                      {fill}
                       <span
-                        className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-full font-display text-base font-extrabold ${
-                          pakka ? "bg-white text-rani" : "bg-violet-2 text-ink"
-                        }`}
+                        aria-hidden
+                        className="pointer-events-none absolute -bottom-2 -left-2 select-none font-display text-[6.5rem] font-extrabold leading-[0.8] tracking-[-0.07em] text-white/20"
                       >
                         {initials(opt.label)}
                       </span>
-                      <span className="relative min-w-0 flex-1">
-                        <span className="block font-display text-[1.2rem] font-bold leading-tight">{opt.label}</span>
-                        {(stamp || winner) && (
-                          <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                            {stamp}
-                            {winner && (
-                              <span className="text-xs font-bold text-marigold">{selected ? "You called it" : "Result"}</span>
-                            )}
-                            {selected && !winner && event.status === "settled" && (
-                              <span className="text-xs font-bold opacity-80">Missed</span>
-                            )}
+                      {showSplit && (
+                        <span
+                          aria-hidden
+                          className="absolute inset-x-0 bottom-0 bg-black/20 transition-[height] duration-700 ease-out"
+                          style={{ height: `${pct}%` }}
+                        />
+                      )}
+                      <span className="relative flex items-start justify-between gap-1.5">
+                        <span>{stamp}</span>
+                        {winner ? (
+                          <span className="rounded-full bg-marigold px-2 py-0.5 font-display text-xs font-extrabold text-ink">
+                            {selected ? "Called it" : "Result"}
                           </span>
+                        ) : selected && settled ? (
+                          <span className="rounded-full bg-black/30 px-2 py-0.5 text-xs font-bold">Missed</span>
+                        ) : (
+                          !locked && (
+                            <span className="rounded-full bg-black/25 px-2 py-0.5 font-display text-sm font-extrabold">+{pays}</span>
+                          )
                         )}
                       </span>
-                      {showSplit && (
-                        <span className="relative w-14 shrink-0 text-right leading-tight">
-                          <span className="block font-display text-lg font-extrabold">{pct}%</span>
-                          <span className="block text-[11px] font-semibold opacity-75">
-                            {n} {n === 1 ? "fan" : "fans"}
-                          </span>
+                      <span className="relative flex flex-col gap-0.5">
+                        <span className="font-display text-[1.15rem] font-extrabold leading-[1.05] tracking-[-0.02em]">{opt.label}</span>
+                        <span className="text-xs font-semibold opacity-85">
+                          {showSplit ? `${pct}% of fans` : locked ? "\u00a0" : "Tap to pick"}
                         </span>
-                      )}
+                      </span>
                     </button>
                   );
                   });
