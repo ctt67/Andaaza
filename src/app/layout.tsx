@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Analytics } from "@vercel/analytics/next";
 import Link from "next/link";
+import NavPlay from "@/components/NavPlay";
 import { SHOW_FACTS } from "@/lib/show-facts";
 import InAppSheet from "@/components/InAppSheet";
 import Tracker from "@/components/Tracker";
@@ -59,9 +60,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               Andaaza<span className="text-marigold">.</span>
             </Link>
             <div className="-mr-3 flex text-sm font-semibold">
-              <Link href="/" className="rounded-full px-3 py-1.5 text-muted hover:text-ink">
-                Play
-              </Link>
+              <NavPlay />
               <Link
                 href="/leaderboard"
                 className="rounded-full px-3 py-1.5 text-muted hover:text-ink"
