@@ -48,7 +48,7 @@ const JOURNEY: { when: string; text: string; chip: React.ReactNode; hot?: boolea
     chip: <span className="shrink-0 rounded-[10px] bg-[#7b3ff2] px-2.5 py-1 text-xs font-extrabold text-white">Your pick ✓</span>,
   },
   {
-    when: "When it airs",
+    when: "Lock time",
     text: "Picks lock before the episode. No changing after leaks",
     chip: <span className="shrink-0 rounded-[10px] bg-ink px-2.5 py-1 font-display text-[13px] font-extrabold text-violet">Locked</span>,
   },
