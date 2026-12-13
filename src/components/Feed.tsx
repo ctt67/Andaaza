@@ -723,8 +723,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
 
       {featured && (
         <section aria-label="Leaderboard and fan armies" className="rounded-[20px] bg-violet-2 px-3.5 pb-2.5 pt-3">
-          <div className="flex items-center justify-between gap-2">
-            <p className="min-w-0 truncate text-[13px] font-bold">{topView === "players" ? leaderLine : myArmyId ? `You're in ${armyRows.find((a) => a.id === myArmyId)?.label ?? ""} Army` : "Your army = who you pick to win"}</p>
+          <div className="flex items-center gap-2">
             <div className="flex shrink-0 rounded-full bg-violet-3/70 p-0.5 text-[11px] font-extrabold">
               {(
                 [
@@ -761,10 +760,20 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                 )}
               </>
             ) : armyRows.length ? (
-              armyRows.slice(0, 3).map((a, i) => (
+              armyRows
+                .map((a, i) => ({ a, i }))
+                .filter(({ a, i }) => i < 3 || a.id === myArmyId)
+                .map(({ a, i }) => (
                 <div key={a.id} className={`flex items-center gap-2 py-0.5 text-[13px] ${myArmyId === a.id ? "text-[#ff7cc0]" : ""}`}>
                   <span className="w-5 font-display font-extrabold text-muted">{i + 1}</span>
-                  <span className="min-w-0 flex-1 truncate font-semibold">{a.label} Army</span>
+                  <span className="min-w-0 flex-1 truncate font-semibold">
+                    {a.label} Army
+                    {myArmyId === a.id && (
+                      <span aria-label="Your army" title="Your army" className="ml-1.5">
+                        ★
+                      </span>
+                    )}
+                  </span>
                   <span className="font-display font-extrabold">{armyByPts ? `${a.pts}` : ""}</span>
                 </div>
               ))
