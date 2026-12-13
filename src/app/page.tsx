@@ -5,8 +5,7 @@ import HomeShows, { type HomeShow } from "@/components/HomeShows";
 import { BRAND } from "@/lib/brand";
 import { getEvents, getLiveSeasons } from "@/lib/game";
 import { getCrowd, publicClient } from "@/lib/seo";
-import { factsFor } from "@/lib/show-facts";
-import { formatIST, isLocked, type GameEvent, type Season } from "@/lib/types";
+import { isLocked, type GameEvent, type Season } from "@/lib/types";
 
 // The front door: what Andaaza is, then one card per live show. Picks happen on /play/<show>.
 export const revalidate = 60;
@@ -108,22 +107,29 @@ export default async function Home() {
     };
   });
 
-  const shows: HomeShow[] = cards.map(({ season, open, finale, leader, fans }) => {
-    const facts = factsFor(season.slug);
-    const badge = finale
-      ? `Finale ${dayMonth(finale)}`
-      : facts?.airs
-        ? facts.airs.replace(/^every /, "").replace(/ on .*$/, "")
-        : null;
-    const summary =
-      (open.length > 0 ? `Next pick locks ${formatIST(open[0]!.lock_at)}.` : "Next picks go up before the next episode.") +
-      (leader ? ` ${leader.label} leads the fan army.` : fans > 0 ? ` ${fans} fans in.` : "");
+  const now = Date.now();
+  const DAY = 86_400_000;
+  const weekday = (iso: string) =>
+    new Date(iso).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short" });
+  const maxFans = Math.max(0, ...cards.map((c) => c.fans));
+  const shows: HomeShow[] = cards.map(({ season, open, nextLock, finale, fans }) => {
+    const finaleSoon = !!finale && new Date(finale).getTime() - now < 8 * DAY;
+    const ribbon = finaleSoon ? "FINALE WEEK" : nextLock ? `NEW EP ${weekday(nextLock).toUpperCase()}` : "LIVE";
+    const meta: HomeShow["meta"] =
+      fans >= 20
+        ? { kind: "playing", n: fans }
+        : finale
+          ? { kind: "text", icon: "⏳", text: finaleSoon ? `Finale this ${weekday(finale)}` : `Finale ${dayMonth(finale)}` }
+          : nextLock
+            ? { kind: "text", icon: "🎬", text: `Next ep ${weekday(nextLock)}` }
+            : { kind: "text", icon: "🎬", text: "New picks soon" };
     return {
       slug: season.slug,
       name: season.name,
-      badge,
-      summary,
-      picks: open.map((e) => ({ title: e.title, locks: formatIST(e.lock_at) })),
+      ribbon,
+      hot: fans >= 20 && fans === maxFans,
+      meta,
+      eventIds: open.filter((e) => e.kind !== "poll").map((e) => e.id),
     };
   });
 
@@ -144,6 +150,9 @@ export default async function Home() {
         </h1>
         <p className="max-w-[36ch] leading-snug text-muted">Episode se pehle bata kya hoga. Get it right and climb past other fans.</p>
       </header>
+
+
+      <HomeShows shows={shows} />
 
       <section aria-label="How it works" className="rounded-[24px] bg-violet-2 px-4 pb-1 pt-4">
         <div className="mb-3 flex items-baseline justify-between gap-3">
@@ -174,8 +183,6 @@ export default async function Home() {
           ))}
         </ol>
       </section>
-
-      <HomeShows shows={shows} />
     </div>
   );
 }
