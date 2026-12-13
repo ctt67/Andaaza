@@ -205,6 +205,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   const [board, setBoard] = useState<{ user_id: string; display_name: string; points: number }[]>([]);
   const [startedAt, setStartedAt] = useState(false);
   const [boardLoaded, setBoardLoaded] = useState(false);
+  const [armyPts, setArmyPts] = useState<Record<string, number>>({});
   const [now, setNow] = useState(() => Date.now());
 
   const eventIds = useMemo(() => [...events, ...polls].map((e) => e.id), [events, polls]);
@@ -259,6 +260,10 @@ export default function Feed({ events, seasons, displayName, challenger, initial
       const { data } = await supabase.rpc("get_leaderboard", { p_season: boardSeason });
       setBoard(((data ?? []) as { user_id: string; display_name: string; points: number }[]).map((r) => ({ ...r, points: Number(r.points) })));
       setBoardLoaded(true);
+      const { data: ar } = await supabase.rpc("army_standings", { p_season: boardSeason });
+      const m: Record<string, number> = {};
+      for (const r of (ar ?? []) as { option_id: string; points: number }[]) m[r.option_id] = Number(r.points);
+      setArmyPts(m);
     })();
   }, [supabase, boardSeason, reveal.length]);
 
@@ -531,10 +536,12 @@ export default function Feed({ events, seasons, displayName, challenger, initial
     showEvents.find((e) => ARMY_KINDS.has(e.kind) && e.status === "open") ?? showEvents.find((e) => ARMY_KINDS.has(e.kind));
   const armyRows = armyEvent
     ? armyEvent.options
-        .map((o) => ({ id: o.id, label: o.label, n: (crowd[armyEvent.id] ?? {})[o.id] ?? 0 }))
-        .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label))
+        .map((o) => ({ id: o.id, label: o.label, n: (crowd[armyEvent.id] ?? {})[o.id] ?? 0, pts: armyPts[o.id] ?? 0 }))
+        .sort((a, b) => b.pts - a.pts || b.n - a.n || a.label.localeCompare(b.label))
     : [];
-  const armyMax = Math.max(0, ...armyRows.map((a) => a.n));
+  const armyByPts = armyRows.some((a) => a.pts > 0);
+  const armyVal = (a: { n: number; pts: number }) => (armyByPts ? a.pts : a.n);
+  const armyMax = Math.max(0, ...armyRows.map(armyVal));
   const myArmyId = armyEvent ? mine[armyEvent.id]?.option_id : undefined;
 
   const meId = user?.id;
@@ -651,7 +658,9 @@ export default function Feed({ events, seasons, displayName, challenger, initial
           <p className="mb-3 font-display text-[1.05rem] font-extrabold leading-tight">{leaderLine}</p>
           <div className="grid grid-cols-2 gap-3">
             <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-[11px] font-extrabold tracking-wide text-marigold">LEADERBOARD</span>
+              <Link href="/leaderboard" className="text-[11px] font-extrabold tracking-wide text-marigold underline-offset-2 hover:underline">
+                LEADERBOARD ›
+              </Link>
               {top3.map((r, i) => (
                 <div key={r.user_id} className="flex items-center gap-1.5 text-[12.5px]">
                   <span className={`w-5 font-display font-extrabold ${["text-marigold", "text-[#cfc2e8]", "text-[#d9906a]"][i]}`}>#{i + 1}</span>
@@ -668,7 +677,13 @@ export default function Feed({ events, seasons, displayName, challenger, initial
               )}
             </div>
             <div className="flex min-w-0 flex-col gap-1.5 border-l border-violet-3 pl-3">
-              <span className="text-[11px] font-extrabold tracking-wide text-marigold">FAN ARMIES</span>
+              {featured ? (
+                <Link href={`/armies/${featured.slug}`} className="text-[11px] font-extrabold tracking-wide text-marigold underline-offset-2 hover:underline">
+                  FAN ARMIES ›
+                </Link>
+              ) : (
+                <span className="text-[11px] font-extrabold tracking-wide text-marigold">FAN ARMIES</span>
+              )}
               <span className="text-[10.5px] leading-snug text-muted">Your army = who you pick to win</span>
               {armyRows.slice(0, 3).map((a, i) => (
                 <div key={a.id} className="flex flex-col gap-0.5">
@@ -678,7 +693,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                   <span className="h-2 overflow-hidden rounded bg-violet-3">
                     <span
                       className="block h-full rounded transition-[width] duration-700"
-                      style={{ width: `${armyMax ? Math.max(4, (100 * a.n) / armyMax) : 4}%`, background: ["#e5007d", "#7b3ff2", "#0d8a79"][i] }}
+                      style={{ width: `${armyMax ? Math.max(4, (100 * armyVal(a)) / armyMax) : 4}%`, background: ["#e5007d", "#7b3ff2", "#0d8a79"][i] }}
                     />
                   </span>
                 </div>
@@ -899,10 +914,15 @@ export default function Feed({ events, seasons, displayName, challenger, initial
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-3 gap-2">
         <Link href="/leaderboard" className="rounded-2xl bg-violet-2 py-3 text-center text-sm font-bold hover:bg-violet-3">
-          Full leaderboard
+          Leaderboard
         </Link>
+        {featured && (
+          <Link href={`/armies/${featured.slug}`} className="rounded-2xl bg-violet-2 py-3 text-center text-sm font-bold hover:bg-violet-3">
+            Armies
+          </Link>
+        )}
         <Link href="/me" className="rounded-2xl bg-violet-2 py-3 text-center text-sm font-bold hover:bg-violet-3">
           My picks
         </Link>
@@ -928,6 +948,11 @@ export default function Feed({ events, seasons, displayName, challenger, initial
               </span>
             </div>
             <p className="text-[15px] leading-snug">{sheet.body}</p>
+            {ARMY_KINDS.has(sheetEvent.kind) && featured && (
+              <Link href={`/armies/${featured.slug}/${sheetPick?.option_id}`} className="-mt-1 block text-[13px] font-bold text-[#1c1042] underline underline-offset-4">
+                See {sheet.label} Army
+              </Link>
+            )}
             <div className="flex items-baseline justify-between rounded-2xl bg-[#efe6fb] px-3.5 py-3">
               <span className="text-[13px] font-extrabold">If you&apos;re right</span>
               <span className="font-display text-[1.4rem] font-extrabold text-rani">+{sheet.pts * (sheetPick?.doubled ? 2 : 1)}</span>
@@ -1143,6 +1168,23 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                 {stats.streak >= stats.best_streak && stats.streak > 1 ? ". Your best yet." : "."}
               </p>
             )}
+
+            {signedIn && featured && myArmyId && revealPoints > 0 && (() => {
+              const i = armyRows.findIndex((a) => a.id === myArmyId);
+              const mineA = armyRows[i];
+              if (!mineA) return null;
+              const ahead = i > 0 ? armyRows[i - 1] : null;
+              return (
+                <Link
+                  href={`/armies/${featured.slug}/${mineA.id}`}
+                  onClick={closeReveal}
+                  className="block rounded-[16px] bg-black/15 px-4 py-3 text-sm font-semibold leading-snug"
+                >
+                  Your {revealPoints} points also went to <strong>{mineA.label} Army</strong>, now #{i + 1}.
+                  {ahead ? ` ${Math.max(0, ahead.pts - mineA.pts) + 1} more to catch ${ahead.label} Army.` : " Top of the table."}
+                </Link>
+              );
+            })()}
 
             <a
               href={BRAND.whatsappChannel}

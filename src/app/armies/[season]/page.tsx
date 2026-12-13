@@ -1,0 +1,126 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getLiveSeasons } from "@/lib/game";
+import { getArmies, getMyArmy } from "@/lib/armies";
+import { supabaseServer } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+
+type Props = { params: Promise<{ season: string }>; searchParams: Promise<{ view?: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { season: slug } = await params;
+  const season = (await getLiveSeasons(await supabaseServer())).find((s) => s.slug === slug);
+  if (!season) return {};
+  return {
+    title: `${season.name} fan army leaderboard`,
+    description: `Which ${season.name} fan army is on top? Armies score from their fans' correct picks.`,
+    alternates: { canonical: `/armies/${season.slug}` },
+  };
+}
+
+export default async function ArmiesPage({ params, searchParams }: Props) {
+  const { season: slug } = await params;
+  const { view } = await searchParams;
+  const week = view !== "season";
+  const supabase = await supabaseServer();
+  const season = (await getLiveSeasons(supabase)).find((s) => s.slug === slug);
+  if (!season) notFound();
+
+  const [{ data: auth }, rowsRaw] = await Promise.all([supabase.auth.getUser(), getArmies(supabase, season.id)]);
+  const me = auth.user && !auth.user.is_anonymous ? auth.user.id : null;
+  const mine = await getMyArmy(supabase, season.id, me);
+
+  const rows = week
+    ? [...rowsRaw].sort((a, b) => b.week_points - a.week_points || a.rank_now - b.rank_now)
+    : rowsRaw;
+  const value = (r: (typeof rows)[number]) => (week ? r.week_points : r.points);
+  const top = rows[0];
+  const second = rows[1];
+  const climber = [...rowsRaw]
+    .filter((r) => r.rank_before - r.rank_now > 0)
+    .sort((a, b) => b.rank_before - b.rank_now - (a.rank_before - a.rank_now))[0];
+  const line = climber
+    ? `${climber.label} Army climbed ${climber.rank_before - climber.rank_now} ${climber.rank_before - climber.rank_now === 1 ? "spot" : "spots"} this week. ${top && top.option_id !== climber.option_id ? `${top.label} Army fans, the #1 spot is not safe.` : ""}`
+    : top && value(top) > 0
+      ? `${top.label} Army is on top${second && value(second) > 0 ? `, ${value(top) - value(second)} points ahead of ${second.label} Army` : ""}.`
+      : "No army has scored yet. Your next correct pick could put yours on top.";
+
+  return (
+    <div className="space-y-5">
+      <header className="space-y-2 pt-1">
+        <Link href={`/play/${season.slug}`} className="text-sm font-bold text-muted underline-offset-4 hover:underline">
+          ‹ {season.name}
+        </Link>
+        <h1 className="font-display text-[2.3rem] font-extrabold leading-[0.92] tracking-[-0.04em]">Army leaderboard</h1>
+        <p className="max-w-[38ch] text-[0.95rem] leading-snug text-muted">
+          Your army is who you pick to win {season.name}. When you call any question right, your points also go to your army.
+        </p>
+      </header>
+
+      <div className="flex gap-2">
+        <Link
+          href={`/armies/${season.slug}`}
+          className={`rounded-full px-3.5 py-1.5 text-sm font-extrabold ${week ? "bg-ink text-violet" : "bg-violet-2 text-muted"}`}
+        >
+          This week
+        </Link>
+        <Link
+          href={`/armies/${season.slug}?view=season`}
+          className={`rounded-full px-3.5 py-1.5 text-sm font-extrabold ${!week ? "bg-ink text-violet" : "bg-violet-2 text-muted"}`}
+        >
+          Season
+        </Link>
+      </div>
+
+      <ol className="space-y-2">
+        {rows.map((r, i) => {
+          const moved = r.rank_before - r.rank_now;
+          const yours = mine === r.option_id;
+          return (
+            <li key={r.option_id}>
+              <Link
+                href={`/armies/${season.slug}/${r.option_id}`}
+                className={`flex items-center gap-3 rounded-2xl px-3.5 py-3 ${
+                  yours ? "bg-rani/15 outline-[1.5px] outline-dashed outline-rani -outline-offset-[1.5px]" : "bg-violet-2 hover:bg-violet-3"
+                }`}
+              >
+                <span className="w-6 font-display text-base font-extrabold text-muted">{i + 1}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-display text-[1.05rem] font-extrabold">
+                    {r.label} Army{yours ? " (you)" : ""}
+                  </span>
+                </span>
+                <span className="flex flex-col items-end">
+                  <span className="font-display text-base font-extrabold">{value(r)} pts</span>
+                  <span
+                    className={`text-[11px] font-extrabold ${moved > 0 ? "text-[#4ade80]" : moved < 0 ? "text-[#f87171]" : "text-muted"}`}
+                  >
+                    {moved > 0 ? `▲${moved} this week` : moved < 0 ? `▼${-moved} this week` : "No change"}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+
+      <p className="rounded-2xl bg-[#22134d] px-4 py-3 text-sm font-semibold leading-snug">
+        <span className="text-marigold">{line}</span>
+      </p>
+
+      <div className="grid grid-cols-2 gap-2.5">
+        <Link href={`/play/${season.slug}`} className="rounded-2xl bg-ink py-3 text-center text-sm font-extrabold text-violet">
+          {mine ? "Make a pick" : "Join an army"}
+        </Link>
+        <Link href="/leaderboard" className="rounded-2xl bg-violet-2 py-3 text-center text-sm font-bold hover:bg-violet-3">
+          Player leaderboard
+        </Link>
+      </div>
+      <p className="text-xs text-muted">
+        Only signed-in players&apos; points count for armies. Switch your winner pick any time; your points move with you.
+      </p>
+    </div>
+  );
+}

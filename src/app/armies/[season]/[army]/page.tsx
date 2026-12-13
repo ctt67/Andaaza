@@ -1,0 +1,111 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getLiveSeasons } from "@/lib/game";
+import { getArmies, getArmyFans, getMyArmy } from "@/lib/armies";
+import { siteUrl } from "@/lib/env";
+import { supabaseServer } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+
+type Props = { params: Promise<{ season: string; army: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { season: slug, army } = await params;
+  const supabase = await supabaseServer();
+  const season = (await getLiveSeasons(supabase)).find((s) => s.slug === slug);
+  if (!season) return {};
+  const row = (await getArmies(supabase, season.id)).find((r) => r.option_id === army);
+  if (!row) return {};
+  return {
+    title: `${row.label} Army, ${season.name}`,
+    description: `${row.label} Army is #${row.rank_now} among ${season.name} fan armies with ${row.points} points.`,
+    robots: { index: false },
+  };
+}
+
+export default async function ArmyPage({ params }: Props) {
+  const { season: slug, army } = await params;
+  const supabase = await supabaseServer();
+  const season = (await getLiveSeasons(supabase)).find((s) => s.slug === slug);
+  if (!season) notFound();
+
+  const [rows, fans, { data: auth }] = await Promise.all([
+    getArmies(supabase, season.id),
+    getArmyFans(supabase, season.id, army),
+    supabase.auth.getUser(),
+  ]);
+  const row = rows.find((r) => r.option_id === army);
+  if (!row) notFound();
+  const me = auth.user && !auth.user.is_anonymous ? auth.user.id : null;
+  const mine = await getMyArmy(supabase, season.id, me);
+  const yours = mine === army;
+
+  const above = rows.find((r) => r.rank_now === row.rank_now - 1) ?? rows[rows.indexOf(row) - 1];
+  const gap = above ? Math.max(0, above.points - row.points) + 1 : 0;
+  const share = `${row.label} Army needs you. Andaaza pe join kar: ${siteUrl()}/play/${season.slug}?s=wa`;
+
+  return (
+    <div className="space-y-5">
+      <Link href={`/armies/${season.slug}`} className="text-sm font-bold text-muted underline-offset-4 hover:underline">
+        ‹ Army leaderboard
+      </Link>
+
+      <section className="rounded-[22px] bg-gradient-to-br from-[#7b3ff2] to-rani p-4 text-white">
+        <p className="text-xs font-extrabold opacity-90">#{row.rank_now} in {season.name}</p>
+        <h1 className="font-display text-[2rem] font-extrabold leading-none tracking-[-0.03em]">{row.label} Army</h1>
+        <p className="mt-1 font-display text-xl font-extrabold">{row.points} pts</p>
+        <p className="text-sm font-semibold opacity-90">{row.week_points} this week</p>
+      </section>
+
+      {above ? (
+        <p className="flex items-center justify-between gap-3 rounded-2xl bg-[#22134d] px-4 py-3 text-sm">
+          <span>
+            To pass <strong>{above.label} Army</strong>
+          </span>
+          <strong className="text-marigold">{gap} pts to go</strong>
+        </p>
+      ) : (
+        <p className="rounded-2xl bg-[#22134d] px-4 py-3 text-sm font-semibold text-marigold">
+          {row.points > 0 ? "#1 right now. Every other army is coming for this spot." : "No points yet. One right call puts this army on the board."}
+        </p>
+      )}
+
+      <section className="space-y-2">
+        <h2 className="font-display text-lg font-bold">Top fans</h2>
+        {fans.length === 0 && <p className="text-sm text-muted">No signed-in fans yet. Be the first.</p>}
+        {fans.map((f) => (
+          <div
+            key={f.user_id}
+            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm ${
+              f.is_me ? "bg-rani/15 outline-[1.5px] outline-dashed outline-rani -outline-offset-[1.5px]" : "bg-violet-2"
+            }`}
+          >
+            <span className="w-6 font-display font-extrabold text-muted">{f.rnk}</span>
+            <span className="min-w-0 flex-1 truncate font-bold">{f.is_me ? "You" : f.display_name}</span>
+            <span className="font-display font-extrabold">{f.points} pts</span>
+          </div>
+        ))}
+      </section>
+
+      <p className="rounded-2xl bg-[#22134d] px-4 py-3 text-[13px] leading-snug text-muted">
+        <strong className="text-ink">How army points work.</strong> When a fan calls it right, their points also go to their army.
+        An army&apos;s total is all its fans&apos; points added up. If a fan switches armies, their points go with them.
+      </p>
+
+      <div className="grid grid-cols-2 gap-2.5">
+        <a
+          href={`https://wa.me/?text=${encodeURIComponent(share)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="rounded-2xl bg-[#25d366] py-3 text-center text-sm font-extrabold text-[#0b2b17]"
+        >
+          Recruit for {row.label}
+        </a>
+        <Link href={`/play/${season.slug}`} className="rounded-2xl bg-ink py-3 text-center text-sm font-extrabold text-violet">
+          {yours ? "Make a pick" : `Join ${row.label} Army`}
+        </Link>
+      </div>
+    </div>
+  );
+}
