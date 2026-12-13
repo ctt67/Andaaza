@@ -70,13 +70,6 @@ const JOURNEY: { when: string; text: string; chip: React.ReactNode; hot?: boolea
   },
 ];
 
-const PERKS = [
-  { emoji: "🏆", title: "Leaderboard", sub: "Weekly and all season" },
-  { emoji: "🔥", title: "Streaks", sub: "Keep calling it right" },
-  { emoji: "🎖️", title: "Badges", sub: "Underdog calls, finale wins" },
-  { emoji: "🚩", title: "Fan armies", sub: "Back your favourite" },
-];
-
 export default async function Home() {
   const supabase = publicClient();
   const seasons = await getLiveSeasons(supabase);
@@ -180,15 +173,6 @@ export default async function Home() {
             </li>
           ))}
         </ol>
-      </section>
-
-      <section aria-label="What you get" className="flex flex-wrap gap-2">
-        {PERKS.map((p) => (
-          <span key={p.title} className="inline-flex items-center gap-1.5 rounded-full bg-violet-2 px-3 py-2 text-[13px] font-bold">
-            <span aria-hidden>{p.emoji}</span>
-            {p.title}
-          </span>
-        ))}
       </section>
 
       <HomeShows shows={shows} />
