@@ -105,7 +105,7 @@ function bandFor(s: Season | undefined, seasons: Season[]): string {
 
 type QTab = "daily" | "week" | "season";
 const SEASON_KINDS = new Set(["winner", "runner_up", "finale_first_out", "camp_winner", "gang_winner"]);
-const EXIT_KINDS = new Set(["eviction", "vote_out", "finale_first_out", "evicted"]);
+const EXIT_KINDS = new Set(["eviction", "finale_first_out"]);
 const ARMY_KINDS = new Set(["winner", "gang_winner"]);
 const TIER_LABEL: Record<string, { support: string; exit: string; other: string }> = {
   leader: { support: "Leader", exit: "Safe call", other: "Safe call" },
@@ -253,7 +253,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
     if (row) setStats({ points: Number(row.points), streak: Number(row.streak), best_streak: Number(row.best_streak) });
   }, [supabase]);
 
-  const boardSeason = seasons[0]?.id;
+  const boardSeason = (tab !== "all" && tab) || seasons[0]?.id;
   useEffect(() => {
     if (!boardSeason) return;
     void (async () => {
@@ -399,7 +399,8 @@ export default function Feed({ events, seasons, displayName, challenger, initial
       await Promise.all([loadCrowd(), loadChallenger()]);
     } catch (e) {
       console.error(e);
-      setError("That pick didn't save. Check your connection and tap it again.");
+      const msg = (e as { message?: string })?.message ?? "";
+      setError(msg.includes("evicted") ? "That contestant has been evicted. Pick someone still in the house." : "That pick didn't save. Check your connection and tap it again.");
     } finally {
       setBusy(null);
     }
@@ -504,6 +505,14 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   const showEvents = events.filter((e) => !featured || e.season_id === featured.id);
   const showPolls = polls.filter((p) => !featured || p.season_id === featured.id);
   const finaleLock = showEvents.find((e) => e.kind === "winner")?.lock_at;
+  const norm = (x: string) => x.trim().toLowerCase();
+  const evicted = new Set(
+    showEvents
+      .filter((e) => e.kind === "eviction" && e.status === "settled")
+      .flatMap((e) => e.options.filter((o) => e.winners.includes(o.id)).map((o) => norm(o.label))),
+  );
+  const isOut = (e: GameEvent, optId: string) =>
+    e.status !== "settled" && evicted.has(norm(e.options.find((o) => o.id === optId)?.label ?? ""));
   const tabOf = (e: GameEvent): QTab =>
     SEASON_KINDS.has(e.kind) ||
     (finaleLock && new Date(e.lock_at).getTime() >= new Date(finaleLock).getTime() - 36 * 3600 * 1000)
@@ -522,7 +531,8 @@ export default function Feed({ events, seasons, displayName, challenger, initial
     week: sortQ(showEvents.filter((e) => tabOf(e) === "week")),
     season: sortQ(showEvents.filter((e) => tabOf(e) === "season")),
   };
-  const unpickedIn = (k: QTab) => qLists[k].filter((e) => !isLocked(e) && !mine[e.id]).length;
+  const needsPick = (e: GameEvent) => !isLocked(e) && (!mine[e.id] || isOut(e, mine[e.id].option_id));
+  const unpickedIn = (k: QTab) => qLists[k].filter(needsPick).length;
   const autoTab: QTab =
     (["week", "season", "daily"] as QTab[]).find((k) => unpickedIn(k) > 0) ??
     (qLists.week.length ? "week" : qLists.season.length ? "season" : "daily");
@@ -537,12 +547,16 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   const armyRows = armyEvent
     ? armyEvent.options
         .map((o) => ({ id: o.id, label: o.label, n: (crowd[armyEvent.id] ?? {})[o.id] ?? 0, pts: armyPts[o.id] ?? 0 }))
+        .filter((a) => !evicted.has(norm(a.label)))
         .sort((a, b) => b.pts - a.pts || b.n - a.n || a.label.localeCompare(b.label))
     : [];
   const armyByPts = armyRows.some((a) => a.pts > 0);
   const armyVal = (a: { n: number; pts: number }) => (armyByPts ? a.pts : a.n);
   const armyMax = Math.max(0, ...armyRows.map(armyVal));
-  const myArmyId = armyEvent ? mine[armyEvent.id]?.option_id : undefined;
+  const myArmyPick = armyEvent ? mine[armyEvent.id]?.option_id : undefined;
+  const myArmyOut = !!armyEvent && !!myArmyPick && isOut(armyEvent, myArmyPick);
+  const myArmyOutLabel = myArmyOut && armyEvent ? armyEvent.options.find((o) => o.id === myArmyPick)?.label : undefined;
+  const myArmyId = myArmyOut ? undefined : myArmyPick;
 
   const meId = user?.id;
   const top3 = board.slice(0, 3);
@@ -564,10 +578,10 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   }
   function goNext() {
     setPickSheet(null);
-    const after = qList.findIndex((e, i) => i > qIdx && !isLocked(e) && !mine[e.id]);
+    const after = qList.findIndex((e, i) => i > qIdx && needsPick(e));
     if (after >= 0) return goTo(activeTab, after);
     for (const k of ["week", "season", "daily"] as QTab[]) {
-      const i = qLists[k].findIndex((e) => !isLocked(e) && !mine[e.id]);
+      const i = qLists[k].findIndex(needsPick);
       if (i >= 0) return goTo(k, i);
     }
     if (qIdx < qList.length - 1) goTo(activeTab, qIdx + 1);
@@ -627,7 +641,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
 
   useEffect(() => {
     if (!ready || startedAt) return;
-    const first = (k: QTab) => Math.max(0, qLists[k].findIndex((e) => !isLocked(e) && !mine[e.id]));
+    const first = (k: QTab) => Math.max(0, qLists[k].findIndex(needsPick));
     setQIndex({ daily: first("daily"), week: first("week"), season: first("season") });
     setStartedAt(true);
     // Only once, when the player's picks have loaded.
@@ -642,6 +656,27 @@ export default function Feed({ events, seasons, displayName, challenger, initial
         </p>
       )}
 
+      {seasons.length > 1 && (
+        <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]" role="tablist">
+          {seasons.map((ss) => (
+            <button
+              key={ss.id}
+              role="tab"
+              aria-selected={featured?.id === ss.id}
+              onClick={() => {
+                setTab(ss.id);
+                setQTab(null);
+              }}
+              className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold ${
+                featured?.id === ss.id ? "bg-ink text-violet" : "bg-violet-2 text-ink hover:bg-violet-3"
+              }`}
+            >
+              {ss.name}
+            </button>
+          ))}
+        </div>
+      )}
+
       {featured && (
         <div className="flex items-baseline justify-between gap-3 pt-1">
           <h1 className="font-display text-[1.75rem] font-extrabold leading-none tracking-[-0.035em]">{featured.name}</h1>
@@ -651,6 +686,21 @@ export default function Feed({ events, seasons, displayName, challenger, initial
             </span>
           )}
         </div>
+      )}
+
+      {myArmyOutLabel && armyEvent && (
+        <button
+          onClick={() => {
+            const k = tabOf(armyEvent);
+            const i = qLists[k].findIndex((e) => e.id === armyEvent.id);
+            if (i >= 0) goTo(k, i);
+            track("army_out_banner", { name: myArmyOutLabel });
+          }}
+          className="block w-full rounded-[18px] bg-rani px-4 py-3 text-left text-white"
+        >
+          <span className="block font-display text-lg font-extrabold leading-tight">{myArmyOutLabel} is out.</span>
+          <span className="text-sm font-semibold opacity-90">Pick a new army to keep scoring for someone. Your points come with you.</span>
+        </button>
       )}
 
       {featured && (
@@ -781,16 +831,21 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                   </div>
 
                   <div className={`grid gap-[7px] px-1.5 pb-1.5 pt-2.5 ${yesNo ? "grid-cols-2" : "grid-cols-2"}`}>
-                    {q.options.map((opt, i) => {
+                    {[...q.options]
+                      .map((opt, i) => ({ opt, i, out: isOut(q, opt.id) }))
+                      .sort((a, b) => Number(a.out) - Number(b.out))
+                      .map(({ opt, i, out }) => {
                       const selected = myPick?.option_id === opt.id;
                       const winner = q.winners.includes(opt.id);
                       return (
                         <button
                           key={opt.id}
-                          disabled={locked || busy === q.id}
+                          disabled={locked || out || busy === q.id}
                           onClick={() => pick(q, opt.id)}
                           aria-pressed={selected}
                           className={`relative overflow-hidden rounded-[14px] border-[1.5px] px-3 text-left font-bold leading-tight transition-colors ${
+                            out ? "opacity-40 line-through decoration-2" : ""
+                          } ${
                             yesNo ? "min-h-[84px] text-xl font-display font-extrabold" : "min-h-[48px] py-3 text-[14.5px]"
                           } ${
                             selected
@@ -817,6 +872,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                               {selected ? "You called it" : "Result"}
                             </span>
                           )}
+                          {out && <span className="relative mt-0.5 block text-[11px] font-extrabold no-underline">Evicted</span>}
                         </button>
                       );
                     })}
@@ -824,7 +880,12 @@ export default function Feed({ events, seasons, displayName, challenger, initial
 
                   <div className="space-y-2 px-2.5 pb-1 pt-1.5 text-[13px] text-muted">
                     {changed === q.id && <p className="font-semibold text-marigold">Pick changed</p>}
-                    {myPick && !isPoll && !settled && q.status !== "void" && (
+                    {myPick && !locked && isOut(q, myPick.option_id) && (
+                      <p className="font-semibold text-[#ff7cc0]">
+                        {q.options.find((o) => o.id === myPick.option_id)?.label} is out of the house. Pick again before it locks.
+                      </p>
+                    )}
+                    {myPick && !isPoll && !settled && q.status !== "void" && !isOut(q, myPick.option_id) && (
                       <p className="flex flex-wrap items-center justify-between gap-2">
                         <span>
                           Your pick:{" "}

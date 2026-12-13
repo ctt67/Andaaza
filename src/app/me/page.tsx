@@ -137,7 +137,7 @@ export default async function MePage() {
                       p.is_correct ? (
                         <span className="text-marigold">+{p.points ?? 0}</span>
                       ) : (
-                        <span className="text-muted">{p.points ? p.points : "Missed"}</span>
+                        <span className="text-muted">{p.points && p.points < 0 ? p.points : `Missed${p.points ? ` (+${p.points})` : ""}`}</span>
                       )
                     ) : p.event_status === "void" ? (
                       <span className="text-muted">Cancelled</span>

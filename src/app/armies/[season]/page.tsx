@@ -32,13 +32,13 @@ export default async function ArmiesPage({ params, searchParams }: Props) {
   const me = auth.user && !auth.user.is_anonymous ? auth.user.id : null;
   const mine = await getMyArmy(supabase, season.id, me);
 
-  const rows = week
-    ? [...rowsRaw].sort((a, b) => b.week_points - a.week_points || a.rank_now - b.rank_now)
-    : rowsRaw;
+  const live = rowsRaw.filter((r) => !r.evicted);
+  const out = rowsRaw.filter((r) => r.evicted);
+  const rows = week ? [...live].sort((a, b) => b.week_points - a.week_points || a.rank_now - b.rank_now) : live;
   const value = (r: (typeof rows)[number]) => (week ? r.week_points : r.points);
   const top = rows[0];
   const second = rows[1];
-  const climber = [...rowsRaw]
+  const climber = [...live]
     .filter((r) => r.rank_before - r.rank_now > 0)
     .sort((a, b) => b.rank_before - b.rank_now - (a.rank_before - a.rank_now))[0];
   const line = climber
@@ -109,6 +109,18 @@ export default async function ArmiesPage({ params, searchParams }: Props) {
       <p className="rounded-2xl bg-[#22134d] px-4 py-3 text-sm font-semibold leading-snug">
         <span className="text-marigold">{line}</span>
       </p>
+
+      {out.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-sm font-extrabold text-muted">Out of the house</h2>
+          {out.map((r) => (
+            <div key={r.option_id} className="flex items-center justify-between rounded-2xl bg-violet-2/60 px-3.5 py-2.5 text-sm text-muted">
+              <span className="font-bold line-through decoration-2">{r.label} Army</span>
+              <span>{mine === r.option_id ? "Your army is out. Pick a new one." : "Frozen"}</span>
+            </div>
+          ))}
+        </section>
+      )}
 
       <div className="grid grid-cols-2 gap-2.5">
         <Link href={`/play/${season.slug}`} className="rounded-2xl bg-ink py-3 text-center text-sm font-extrabold text-violet">

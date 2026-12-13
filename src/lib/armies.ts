@@ -8,6 +8,7 @@ export type ArmyRow = {
   fans: number;
   rank_now: number;
   rank_before: number;
+  evicted?: boolean;
 };
 
 export type ArmyFan = {
@@ -28,6 +29,7 @@ export async function getArmies(supabase: SupabaseClient, seasonId: string): Pro
     fans: Number(r.fans),
     rank_now: Number(r.rank_now),
     rank_before: Number(r.rank_before),
+    evicted: !!r.evicted,
   }));
 }
 

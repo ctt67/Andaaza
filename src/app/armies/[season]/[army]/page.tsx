@@ -41,7 +41,8 @@ export default async function ArmyPage({ params }: Props) {
   const mine = await getMyArmy(supabase, season.id, me);
   const yours = mine === army;
 
-  const above = rows.find((r) => r.rank_now === row.rank_now - 1) ?? rows[rows.indexOf(row) - 1];
+  const live = rows.filter((r) => !r.evicted);
+  const above = row.evicted ? undefined : live[live.indexOf(row) - 1];
   const gap = above ? Math.max(0, above.points - row.points) + 1 : 0;
   const share = `${row.label} Army needs you. Andaaza pe join kar: ${siteUrl()}/play/${season.slug}?s=wa`;
 
@@ -52,13 +53,17 @@ export default async function ArmyPage({ params }: Props) {
       </Link>
 
       <section className="rounded-[22px] bg-gradient-to-br from-[#7b3ff2] to-rani p-4 text-white">
-        <p className="text-xs font-extrabold opacity-90">#{row.rank_now} in {season.name}</p>
+        <p className="text-xs font-extrabold opacity-90">{row.evicted ? `Out of ${season.name}` : `#${row.rank_now} in ${season.name}`}</p>
         <h1 className="font-display text-[2rem] font-extrabold leading-none tracking-[-0.03em]">{row.label} Army</h1>
         <p className="mt-1 font-display text-xl font-extrabold">{row.points} pts</p>
         <p className="text-sm font-semibold opacity-90">{row.week_points} this week</p>
       </section>
 
-      {above ? (
+      {row.evicted ? (
+        <p className="rounded-2xl bg-[#22134d] px-4 py-3 text-sm font-semibold text-[#ff7cc0]">
+          {row.label} has been evicted, so this army is frozen. {yours ? "Pick a new army to keep scoring. Your points come with you." : ""}
+        </p>
+      ) : above ? (
         <p className="flex items-center justify-between gap-3 rounded-2xl bg-[#22134d] px-4 py-3 text-sm">
           <span>
             To pass <strong>{above.label} Army</strong>
@@ -93,6 +98,11 @@ export default async function ArmyPage({ params }: Props) {
         An army&apos;s total is all its fans&apos; points added up. If a fan switches armies, their points go with them.
       </p>
 
+      {row.evicted ? (
+        <Link href={`/play/${season.slug}`} className="block rounded-2xl bg-ink py-3 text-center text-sm font-extrabold text-violet">
+          Pick a new army
+        </Link>
+      ) : (
       <div className="grid grid-cols-2 gap-2.5">
         <a
           href={`https://wa.me/?text=${encodeURIComponent(share)}`}
@@ -106,6 +116,7 @@ export default async function ArmyPage({ params }: Props) {
           {yours ? "Make a pick" : `Join ${row.label} Army`}
         </Link>
       </div>
+      )}
     </div>
   );
 }
