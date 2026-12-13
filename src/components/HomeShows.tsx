@@ -55,12 +55,6 @@ export default function HomeShows({ shows }: { shows: HomeShow[] }) {
         </div>
       </section>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-        <Link href="/leaderboard" className="font-semibold text-ink underline underline-offset-4">
-          Leaderboard
-        </Link>
-        <span className="text-muted">Free. No money, no betting.</span>
-      </div>
 
     </>
   );
