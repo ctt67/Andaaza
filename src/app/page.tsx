@@ -43,23 +43,18 @@ function dayMonth(iso: string): string {
 
 const JOURNEY: { when: string; text: string; chip: React.ReactNode; hot?: boolean }[] = [
   {
-    when: "Saturday, 6 pm",
-    text: "You pick who goes home",
-    chip: (
-      <span className="flex shrink-0 flex-col items-end gap-0.5">
-        <span className="rounded-[10px] bg-[#7b3ff2] px-2.5 py-1 text-xs font-extrabold text-white">Gullu ✓</span>
-        <span className="text-[10.5px] text-muted">18% agree</span>
-      </span>
-    ),
+    when: "Before the episode",
+    text: "Lagao apna andaaza: who goes home, who wins the task, who lifts the trophy",
+    chip: <span className="shrink-0 rounded-[10px] bg-[#7b3ff2] px-2.5 py-1 text-xs font-extrabold text-white">Your pick ✓</span>,
   },
   {
-    when: "Saturday, 9 pm",
+    when: "When it airs",
     text: "Picks lock before the episode. No changing after leaks",
     chip: <span className="shrink-0 rounded-[10px] bg-ink px-2.5 py-1 font-display text-[13px] font-extrabold text-violet">Locked</span>,
   },
   {
-    when: "Sunday night",
-    text: "Gullu is out. Sahi nikla.",
+    when: "Result night",
+    text: "Andaaza sahi nikla? Points for you",
     hot: true,
     chip: (
       <span className="shrink-0 -rotate-6 rounded-[10px] border-[3px] border-marigold px-2.5 py-0.5 font-display text-lg font-extrabold text-marigold">
@@ -68,8 +63,8 @@ const JOURNEY: { when: string; text: string; chip: React.ReactNode; hot?: boolea
     ),
   },
   {
-    when: "Monday",
-    text: "You jump 8 spots on the leaderboard",
+    when: "Every week",
+    text: "Climb the leaderboard and push your favourite's army up",
     chip: <span className="shrink-0 rounded-[10px] bg-marigold px-2.5 py-1 font-display text-[13px] font-extrabold text-violet">#6</span>,
   },
 ];
@@ -156,8 +151,8 @@ export default async function Home() {
         <p className="max-w-[36ch] leading-snug text-muted">Episode se pehle bata kya hoga. Get it right and climb past other fans.</p>
       </header>
 
-      <section aria-label="How a week goes" className="rounded-[24px] bg-violet-2 px-4 pb-1 pt-4">
-        <h2 className="mb-3 font-display text-[1.05rem] font-bold">How a week goes</h2>
+      <section aria-label="How it works" className="rounded-[24px] bg-violet-2 px-4 pb-1 pt-4">
+        <h2 className="mb-3 font-display text-[1.05rem] font-bold">How it works</h2>
         <ol>
           {JOURNEY.map((j, i) => (
             <li key={j.when} className="relative flex gap-3 pb-3.5">
@@ -181,15 +176,12 @@ export default async function Home() {
         </ol>
       </section>
 
-      <section aria-label="What you get" className="grid grid-cols-2 gap-2.5">
+      <section aria-label="What you get" className="flex flex-wrap gap-2">
         {PERKS.map((p) => (
-          <div key={p.title} className="rounded-[18px] bg-violet-2 p-3.5">
-            <span aria-hidden className="block text-xl leading-none">
-              {p.emoji}
-            </span>
-            <strong className="mt-2 block font-display text-[1.05rem] leading-tight">{p.title}</strong>
-            <span className="text-[13px] leading-snug text-muted">{p.sub}</span>
-          </div>
+          <span key={p.title} className="inline-flex items-center gap-1.5 rounded-full bg-violet-2 px-3 py-2 text-[13px] font-bold">
+            <span aria-hidden>{p.emoji}</span>
+            {p.title}
+          </span>
         ))}
       </section>
 
