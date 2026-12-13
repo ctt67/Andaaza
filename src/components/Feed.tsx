@@ -204,6 +204,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   const [pickSheet, setPickSheet] = useState<string | null>(null);
   const [board, setBoard] = useState<{ user_id: string; display_name: string; points: number }[]>([]);
   const [startedAt, setStartedAt] = useState(false);
+  const [boardLoaded, setBoardLoaded] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   const eventIds = useMemo(() => [...events, ...polls].map((e) => e.id), [events, polls]);
@@ -257,6 +258,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
     void (async () => {
       const { data } = await supabase.rpc("get_leaderboard", { p_season: boardSeason });
       setBoard(((data ?? []) as { user_id: string; display_name: string; points: number }[]).map((r) => ({ ...r, points: Number(r.points) })));
+      setBoardLoaded(true);
     })();
   }, [supabase, boardSeason, reveal.length]);
 
@@ -539,7 +541,9 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   const top3 = board.slice(0, 3);
   const myIdx = signedIn && meId ? board.findIndex((b) => b.user_id === meId) : -1;
   const myBoardPts = myIdx >= 0 ? board[myIdx].points : 0;
-  const leaderLine = !top3.length
+  const leaderLine = !boardLoaded
+    ? `Who knows ${featured?.name ?? "the show"} best?`
+    : !top3.length
     ? hi
       ? "Abhi #1 spot khaali hai. Le le."
       : "The #1 spot is empty. Take it."
