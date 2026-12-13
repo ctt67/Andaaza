@@ -55,6 +55,8 @@ export const loadSeason = cache(async (slug: string): Promise<SeasonData | null>
   const counts = winnerEvent ? (crowd[winnerEvent.id] ?? {}) : {};
   const armyTotal = winnerEvent ? total(crowd, winnerEvent.id) : 0;
 
+  // Roadies vote-outs name Roadies, but the contestant pages are written for Bigg Boss housemates, so skip them.
+  if (/roadies/i.test(season.name)) names.clear();
   const contestants: Contestant[] = [...names.entries()].map(([s, name]) => {
     const opt = winnerEvent?.options.find((o) => slugify(o.label) === s);
     const backers = opt ? (counts[opt.id] ?? 0) : 0;

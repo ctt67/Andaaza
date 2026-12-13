@@ -409,7 +409,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
     } catch (e) {
       console.error(e);
       const msg = (e as { message?: string })?.message ?? "";
-      setError(msg.includes("evicted") ? "That contestant has been evicted. Pick someone still in the house." : "That pick didn't save. Check your connection and tap it again.");
+      setError(msg.includes("evicted") ? "That contestant is already out. Pick someone still in the game." : "That pick didn't save. Check your connection and tap it again.");
     } finally {
       setBusy(null);
     }
@@ -511,6 +511,8 @@ export default function Feed({ events, seasons, displayName, challenger, initial
 
   // ---------- Show page: question tabs, top card, pick sheet ----------
   const hi = langFor(featured) === "hi";
+  // Roadies: vote-outs, not evictions from a house.
+  const roadies = /roadies/i.test(featured?.name ?? "");
   const showEvents = events.filter((e) => !featured || e.season_id === featured.id);
   const showPolls = polls.filter((p) => !featured || p.season_id === featured.id);
   const finaleLock = showEvents.find((e) => e.kind === "winner")?.lock_at;
@@ -637,6 +639,16 @@ export default function Feed({ events, seasons, displayName, challenger, initial
               : `${label} Army is in the race. Bring friends and push them to the top.`;
       shareLabel = "Bring a friend";
       shareText = `Main ${label} Army mein hoon. Tu kiske saath hai? ${page}?s=wa`;
+    } else if (kind === "exit" && roadies) {
+      big = `${label} voted out`;
+      body =
+        tier === "leader"
+          ? `${label} is the vote-out most fans are calling. ${hi ? "Sahi nikla toh" : "Get it right for"} bragging rights over every ${label} fan you know.`
+          : tier === "dark"
+            ? `Nobody is talking about ${label} going out. If it happens, you called what everyone missed.`
+            : `Fans are split on this one. If ${label} goes, you read the game better than most.`;
+      shareLabel = `Dare a ${label} fan`;
+      shareText = `${label} ka vote out pakka. Bet? ${page}?s=wa`;
     } else if (kind === "exit") {
       big = `${label} goes home`;
       body =
@@ -922,7 +934,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                     {changed === q.id && <p className="font-semibold text-marigold">Pick changed</p>}
                     {myPick && !locked && isOut(q, myPick.option_id) && (
                       <p className="font-semibold text-[#ff7cc0]">
-                        {q.options.find((o) => o.id === myPick.option_id)?.label} is out of the house. Pick again before it locks.
+                        {q.options.find((o) => o.id === myPick.option_id)?.label} {roadies ? "is out of the game" : "is out of the house"}. Pick again before it locks.
                       </p>
                     )}
                     {myPick && !isPoll && !settled && q.status !== "void" && !isOut(q, myPick.option_id) && (

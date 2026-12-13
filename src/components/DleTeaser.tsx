@@ -45,7 +45,7 @@ export default function DleTeaser({ from }: { from: string }) {
           ANDAAZA QUIZ{info ? ` #${info.n}` : ""} · ROZ NAYA
         </span>
         <span className="block font-display text-[1.15rem] font-extrabold leading-tight">
-          {info?.done ? `Aaj ${info.correct}/${info.total} sahi 🎯` : "5 Bigg Boss sawaal. Kitne sahi?"}
+          {info?.done ? `Aaj ${info.correct}/${info.total} sahi 🎯` : "5 Bigg Boss aur Roadies sawaal. Kitne sahi?"}
         </span>
         <span className="block text-xs font-bold text-white/80">
           {info?.done ? "Kal naye sawaal" : "Har sahi jawab pe points"}

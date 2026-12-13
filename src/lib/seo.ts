@@ -49,6 +49,7 @@ export function seoTitle(e: Pick<GameEvent, "kind" | "title" | "lock_at">, seaso
     case "runner_up":
       return `${seasonName} Runner-up Prediction`;
     case "eviction":
+      if (/roadies/i.test(seasonName)) return `${seasonName} Vote Out Prediction: Who Goes Out? (${week})`;
       return `${seasonName} Eviction Prediction: Who Will Be Evicted? (${week})`;
     case "ticket_to_finale":
       return `${seasonName} Ticket to Finale Prediction`;
