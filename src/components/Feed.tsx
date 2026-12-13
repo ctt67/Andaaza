@@ -200,6 +200,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   const [justPicked, setJustPicked] = useState<string | null>(null);
   const [tab, setTab] = useState<string>(seasons[0]?.id ?? "all"); // flagship season first
   const [qTab, setQTab] = useState<QTab | null>(null);
+  const [topView, setTopView] = useState<"players" | "armies">("players");
   const [qIndex, setQIndex] = useState<Record<QTab, number>>({ daily: 0, week: 0, season: 0 });
   const [pickSheet, setPickSheet] = useState<string | null>(null);
   const [switchedFrom, setSwitchedFrom] = useState<Record<string, string>>({});
@@ -721,53 +722,62 @@ export default function Feed({ events, seasons, displayName, challenger, initial
       )}
 
       {featured && (
-        <section aria-label="Leaderboard and fan armies" className="rounded-[22px] bg-violet-2 p-3.5">
-          <p className="mb-3 font-display text-[1.05rem] font-extrabold leading-tight">{leaderLine}</p>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <Link href="/leaderboard" className="text-[11px] font-extrabold tracking-wide text-marigold underline-offset-2 hover:underline">
-                LEADERBOARD ›
-              </Link>
-              {top3.map((r, i) => (
-                <div key={r.user_id} className="flex items-center gap-1.5 text-[12.5px]">
-                  <span className={`w-5 font-display font-extrabold ${["text-marigold", "text-[#cfc2e8]", "text-[#d9906a]"][i]}`}>#{i + 1}</span>
-                  <span className="min-w-0 flex-1 truncate font-bold">{r.display_name}</span>
-                  <span className="font-display font-extrabold">{r.points}</span>
-                </div>
+        <section aria-label="Leaderboard and fan armies" className="rounded-[20px] bg-violet-2 px-3.5 pb-2.5 pt-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="min-w-0 truncate text-[13px] font-bold">{topView === "players" ? leaderLine : myArmyId ? `You're in ${armyRows.find((a) => a.id === myArmyId)?.label ?? ""} Army` : "Your army = who you pick to win"}</p>
+            <div className="flex shrink-0 rounded-full bg-violet-3/70 p-0.5 text-[11px] font-extrabold">
+              {(
+                [
+                  ["players", "Players"],
+                  ["armies", "Armies"],
+                ] as const
+              ).map(([k, name]) => (
+                <button
+                  key={k}
+                  onClick={() => setTopView(k)}
+                  className={`rounded-full px-2.5 py-1 ${topView === k ? "bg-ink text-violet" : "text-muted"}`}
+                >
+                  {name}
+                </button>
               ))}
-              {myIdx !== 0 && (
-                <div className="-mx-1 flex items-center gap-1.5 rounded-lg bg-rani/15 px-1 py-0.5 text-[12.5px] outline-[1.5px] outline-dashed outline-rani -outline-offset-[1.5px]">
-                  <span className="w-5 font-display font-extrabold text-[#ff7cc0]">{myIdx > 0 ? `#${myIdx + 1}` : "?"}</span>
-                  <span className="flex-1 font-bold">You</span>
-                  <span className="font-display font-extrabold">{myBoardPts}</span>
-                </div>
-              )}
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5 border-l border-violet-3 pl-3">
-              {featured ? (
-                <Link href={`/armies/${featured.slug}`} className="text-[11px] font-extrabold tracking-wide text-marigold underline-offset-2 hover:underline">
-                  FAN ARMIES ›
-                </Link>
-              ) : (
-                <span className="text-[11px] font-extrabold tracking-wide text-marigold">FAN ARMIES</span>
-              )}
-              <span className="text-[10.5px] leading-snug text-muted">Your army = who you pick to win</span>
-              {armyRows.slice(0, 3).map((a, i) => (
-                <div key={a.id} className="flex flex-col gap-0.5">
-                  <span className={`truncate text-xs font-bold ${myArmyId === a.id ? "text-[#ff7cc0]" : ""}`}>
-                    {a.label} Army{myArmyId === a.id ? " (you)" : ""}
-                  </span>
-                  <span className="h-2 overflow-hidden rounded bg-violet-3">
-                    <span
-                      className="block h-full rounded transition-[width] duration-700"
-                      style={{ width: `${armyMax ? Math.max(4, (100 * armyVal(a)) / armyMax) : 4}%`, background: ["#e5007d", "#7b3ff2", "#0d8a79"][i] }}
-                    />
-                  </span>
-                </div>
-              ))}
-              {!armyRows.length && <span className="text-xs text-muted">Armies form when the winner pick opens.</span>}
             </div>
           </div>
+          <div className="mt-2 space-y-0.5">
+            {topView === "players" ? (
+              <>
+                {top3.map((r, i) => (
+                  <div key={r.user_id} className="flex items-center gap-2 py-0.5 text-[13px]">
+                    <span className={`w-5 font-display font-extrabold ${["text-marigold", "text-[#cfc2e8]", "text-[#d9906a]"][i]}`}>{i + 1}</span>
+                    <span className="min-w-0 flex-1 truncate font-semibold">{r.display_name}</span>
+                    <span className="font-display font-extrabold">{r.points}</span>
+                  </div>
+                ))}
+                {myIdx !== 0 && (
+                  <div className="flex items-center gap-2 rounded-lg bg-rani/15 px-1 py-0.5 text-[13px]">
+                    <span className="w-5 font-display font-extrabold text-[#ff7cc0]">{myIdx > 0 ? myIdx + 1 : "?"}</span>
+                    <span className="flex-1 font-semibold">You</span>
+                    <span className="font-display font-extrabold">{myBoardPts}</span>
+                  </div>
+                )}
+              </>
+            ) : armyRows.length ? (
+              armyRows.slice(0, 3).map((a, i) => (
+                <div key={a.id} className={`flex items-center gap-2 py-0.5 text-[13px] ${myArmyId === a.id ? "text-[#ff7cc0]" : ""}`}>
+                  <span className="w-5 font-display font-extrabold text-muted">{i + 1}</span>
+                  <span className="min-w-0 flex-1 truncate font-semibold">{a.label} Army</span>
+                  <span className="font-display font-extrabold">{armyByPts ? `${a.pts}` : ""}</span>
+                </div>
+              ))
+            ) : (
+              <p className="py-1 text-xs text-muted">Armies form when the winner pick opens.</p>
+            )}
+          </div>
+          <Link
+            href={topView === "players" ? "/leaderboard" : `/armies/${featured.slug}`}
+            className="mt-1.5 inline-block text-[11px] font-extrabold text-marigold underline-offset-2 hover:underline"
+          >
+            {topView === "players" ? "Full leaderboard ›" : "All armies ›"}
+          </Link>
         </section>
       )}
 
@@ -825,8 +835,8 @@ export default function Feed({ events, seasons, displayName, challenger, initial
               const sub = isPoll
                 ? "Just for fun. No points."
                 : ARMY_KINDS.has(q.kind)
-                  ? "The big one. Your pick here is your fan army. Switch any time; your points go with you."
-                  : "Points if you're right. Spot the dark horse, score double.";
+                  ? "Your pick here is your fan army."
+                  : "Spot the dark horse, score double.";
               return (
                 <div id={`e-${q.id}`} className="scroll-mt-6">
                   <div className="px-2 pb-1 pt-3">
@@ -945,17 +955,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                             : `Pick to see ${challenger.name}'s call.`}
                       </p>
                     )}
-                    {!myPick && !locked && origin && (
-                      <a
-                        href={reminderUrl(q.title, q.lock_at, featured ? `${origin}/play/${featured.slug}` : origin)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => track("remind", { event: q.id })}
-                        className="inline-block text-xs font-bold text-marigold underline-offset-4 hover:underline"
-                      >
-                        Remind me before it locks
-                      </a>
-                    )}
+
                   </div>
 
                   <div className="flex items-center justify-between px-2.5 pb-2 pt-1 text-[13px] font-bold">
@@ -992,19 +992,6 @@ export default function Feed({ events, seasons, displayName, challenger, initial
         </p>
       )}
 
-      <div className="grid grid-cols-3 gap-2">
-        <Link href="/leaderboard" className="rounded-2xl bg-violet-2 py-3 text-center text-sm font-bold hover:bg-violet-3">
-          Leaderboard
-        </Link>
-        {featured && (
-          <Link href={`/armies/${featured.slug}`} className="rounded-2xl bg-violet-2 py-3 text-center text-sm font-bold hover:bg-violet-3">
-            Armies
-          </Link>
-        )}
-        <Link href="/me" className="rounded-2xl bg-violet-2 py-3 text-center text-sm font-bold hover:bg-violet-3">
-          My picks
-        </Link>
-      </div>
       <p className="text-center text-[11px] text-muted/80">
         <Link href="/how-to-play" className="font-bold text-ink underline underline-offset-4">
           How to play
@@ -1037,10 +1024,11 @@ export default function Feed({ events, seasons, displayName, challenger, initial
               </Link>
             )}
             <div className="flex items-baseline justify-between rounded-2xl bg-[#efe6fb] px-3.5 py-3">
-              <span className="text-[13px] font-extrabold">If you&apos;re right</span>
+              <span className="text-[13px] font-extrabold">
+                If you&apos;re right <span className="font-semibold text-[#6b5a99]">(+5 either way)</span>
+              </span>
               <span className="font-display text-[1.4rem] font-extrabold text-rani">+{sheet.pts * (sheetPick?.doubled ? 2 : 1)}</span>
             </div>
-            <p className="-mt-1 text-center text-xs text-[#6b5a99]">Plus 5 just for playing, right or wrong.</p>
             <div className="flex gap-2.5">
               {origin && (
                 <a
