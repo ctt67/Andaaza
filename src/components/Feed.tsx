@@ -1005,7 +1005,12 @@ export default function Feed({ events, seasons, displayName, challenger, initial
           My picks
         </Link>
       </div>
-      <p className="text-center text-[11px] text-muted/80">Fan predictions. Not the official show, channel or vote.</p>
+      <p className="text-center text-[11px] text-muted/80">
+        <Link href="/how-to-play" className="font-bold text-ink underline underline-offset-4">
+          How to play
+        </Link>{" "}
+        · Fan predictions. Not the official show, channel or vote.
+      </p>
 
       {sheet && sheetEvent && (
         <div className="fixed inset-0 z-40 flex items-end justify-center" role="dialog" aria-modal="true" aria-label="Pick locked in">

@@ -13,6 +13,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const pages: MetadataRoute.Sitemap = [
     { url: `${base}/`, lastModified: now, changeFrequency: "hourly", priority: 1 },
     { url: `${base}/leaderboard`, lastModified: now, changeFrequency: "daily", priority: 0.5 },
+    { url: `${base}/how-to-play`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
   ];
   try {
     const supabase = publicClient();

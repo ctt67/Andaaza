@@ -92,6 +92,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             </a>
             <p className="max-w-[46ch]">{BRAND.disclaimer}</p>
             <p className="flex gap-5 font-semibold">
+              <Link href="/how-to-play" className="hover:text-ink">
+                How to play
+              </Link>
               <Link href="/terms" className="hover:text-ink">
                 Terms
               </Link>
