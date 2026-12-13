@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 export default function NavPlay() {
   if (usePathname() === "/") return null;
   return (
-    <Link href="/" className="rounded-full px-3 py-1.5 text-muted hover:text-ink">
+    <Link href="/" className="hidden rounded-full px-2.5 py-1.5 text-muted hover:text-ink min-[420px]:inline">
       Play
     </Link>
   );

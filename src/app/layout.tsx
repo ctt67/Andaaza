@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { Analytics } from "@vercel/analytics/next";
 import Link from "next/link";
 import NavPlay from "@/components/NavPlay";
+import SocialIcons from "@/components/SocialIcons";
 import { SHOW_FACTS } from "@/lib/show-facts";
 import InAppSheet from "@/components/InAppSheet";
 import Tracker from "@/components/Tracker";
@@ -59,17 +60,20 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             >
               Andaaza<span className="text-marigold">.</span>
             </Link>
-            <div className="-mr-3 flex text-sm font-semibold">
+            <div className="-mr-1 flex items-center text-sm font-semibold">
               <NavPlay />
               <Link
                 href="/leaderboard"
-                className="rounded-full px-3 py-1.5 text-muted hover:text-ink"
+                className="rounded-full px-2.5 py-1.5 text-muted hover:text-ink"
               >
                 Leaderboard
               </Link>
-              <Link href="/me" className="rounded-full px-3 py-1.5 text-muted hover:text-ink">
+              <Link href="/me" className="rounded-full px-2.5 py-1.5 text-muted hover:text-ink">
                 Me
               </Link>
+              <span className="ml-1">
+                <SocialIcons />
+              </span>
             </div>
           </nav>
           <main className="flex-1 pb-12 pt-4">{children}</main>
