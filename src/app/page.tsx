@@ -107,12 +107,15 @@ export default async function Home() {
     };
   });
 
+  const { data: sp } = await supabase.rpc("season_players_week");
+  const playersBySeason = new Map(((sp ?? []) as { season_id: string; players: number }[]).map((r) => [r.season_id, Number(r.players)]));
   const now = Date.now();
   const DAY = 86_400_000;
   const weekday = (iso: string) =>
     new Date(iso).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short" });
-  const maxFans = Math.max(0, ...cards.map((c) => c.fans));
-  const shows: HomeShow[] = cards.map(({ season, open, nextLock, finale, fans }) => {
+  const maxFans = Math.max(0, ...cards.map((c) => playersBySeason.get(c.season.id) ?? 0));
+  const shows: HomeShow[] = cards.map(({ season, open, nextLock, finale }) => {
+    const fans = playersBySeason.get(season.id) ?? 0;
     const finaleSoon = !!finale && new Date(finale).getTime() - now < 8 * DAY;
     const ribbon = finaleSoon ? "FINALE WEEK" : nextLock ? `NEW EP ${weekday(nextLock).toUpperCase()}` : "LIVE";
     const meta: HomeShow["meta"] =
