@@ -89,7 +89,7 @@ export function tileArt(slug: string, i: number): string {
   const t = themeFor(slug, i);
   const id = slug.replace(/[^a-z0-9]/gi, "");
   const lights = Array.from({ length: 9 }, (_, k) => `<circle cx="${10 + k * 17}" cy="${18 + (k % 2) * 6}" r="2.2" fill="#fff" opacity=".5"/>`).join("");
-  return `<svg viewBox="0 0 156 150" preserveAspectRatio="xMidYMin slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;left:0;top:0;width:100%;height:150px"><defs>
+  return `<svg viewBox="0 0 156 150" preserveAspectRatio="xMidYMin slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;left:0;top:-10px;width:100%;height:136px"><defs>
 <linearGradient id="bg-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t.a}"/><stop offset="1" stop-color="${t.b}"/></linearGradient>
 <radialGradient id="sp-${id}" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
 <rect width="156" height="150" fill="url(#bg-${id})"/>${lights}${scene(t.scene, id)}</svg>`;

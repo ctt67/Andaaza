@@ -45,7 +45,7 @@ export default function HomeShows({ shows }: { shows: HomeShow[] }) {
   }, [shows]);
 
   return (
-    <section aria-label="Live shows" className="space-y-2">
+    <section aria-label="Live shows" className="space-y-1.5">
       <h2 className="font-display text-lg font-bold">Pick your show to start</h2>
       <div className="-mx-5 flex gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {shows.map((s, i) => {
@@ -54,12 +54,12 @@ export default function HomeShows({ shows }: { shows: HomeShow[] }) {
           const total = s.eventIds.length;
           const n = Math.min(done[s.slug] ?? 0, total);
           return (
-            <div key={s.slug} className="w-[156px] shrink-0">
+            <div key={s.slug} className="w-[146px] shrink-0">
               <Link
                 href={`/play/${s.slug}`}
                 onClick={() => track("home_play", { show: s.slug })}
                 aria-label={`${s.name}: lagao andaaza`}
-                className="relative block h-[250px] overflow-hidden rounded-[22px] border-[3px] border-white/35 shadow-[0_7px_0_rgba(0,0,0,0.35)] transition-transform active:scale-[0.97]"
+                className="relative block h-[208px] overflow-hidden rounded-[22px] border-[3px] border-white/35 shadow-[0_7px_0_rgba(0,0,0,0.35)] transition-transform active:scale-[0.97]"
                 style={{ background: t.b }}
               >
                 <span dangerouslySetInnerHTML={{ __html: tileArt(s.slug, i) }} />
@@ -67,14 +67,14 @@ export default function HomeShows({ shows }: { shows: HomeShow[] }) {
                   {s.hot ? "🔥 " : ""}
                   {s.ribbon}
                 </span>
-                <span className="absolute inset-x-0 bottom-0 top-[128px] flex flex-col items-center bg-[linear-gradient(180deg,transparent,rgba(10,3,25,0.85)_26%,#0d0420)] px-2.5 pb-2.5">
-                  <span className="mt-[18px] text-center font-display text-[21px] font-extrabold leading-[0.95] tracking-[-0.02em]">
+                <span className="absolute inset-x-0 bottom-0 top-[96px] flex flex-col items-center bg-[linear-gradient(180deg,transparent,rgba(10,3,25,0.85)_26%,#0d0420)] px-2.5 pb-2.5">
+                  <span className="mt-[14px] text-center font-display text-[18px] font-extrabold leading-[0.95] tracking-[-0.02em]">
                     {top && <span className="mb-[3px] block text-[11px] tracking-[0.12em] text-marigold">{top}</span>}
                     {big}
                   </span>
                   {total > 0 ? (
                     <>
-                      <span className="mt-[9px] flex w-full gap-[3px]">
+                      <span className="mt-[7px] flex w-full gap-[3px]">
                         {Array.from({ length: total }, (_, k) => (
                           <i key={k} className={`h-1.5 flex-1 rounded-[3px] ${k < n ? "bg-marigold" : "bg-white/20"}`} />
                         ))}
@@ -86,12 +86,12 @@ export default function HomeShows({ shows }: { shows: HomeShow[] }) {
                   ) : (
                     <span className="mt-3 text-[10.5px] font-extrabold text-muted">New picks soon</span>
                   )}
-                  <span className="mt-auto w-full rounded-[13px] bg-[linear-gradient(180deg,#ffe08a,#ffb627)] py-[9px] text-center font-display text-[14.5px] font-extrabold text-[#3b0a45] shadow-[0_4px_0_#b8730a,inset_0_2px_0_rgba(255,255,255,0.6)]">
+                  <span className="mt-auto w-full rounded-[13px] bg-[linear-gradient(180deg,#ffe08a,#ffb627)] py-[7px] text-center font-display text-[13.5px] font-extrabold text-[#3b0a45] shadow-[0_4px_0_#b8730a,inset_0_2px_0_rgba(255,255,255,0.6)]">
                     Lagao andaaza
                   </span>
                 </span>
               </Link>
-              <p className="ml-0.5 mt-2.5 flex items-center gap-1.5 text-xs text-muted">
+              <p className="ml-0.5 mt-2 flex items-center gap-1.5 text-xs text-muted">
                 {s.meta.kind === "playing" ? (
                   <>
                     <span className="h-[7px] w-[7px] rounded-full bg-[#2ee59d] shadow-[0_0_6px_#2ee59d]" />

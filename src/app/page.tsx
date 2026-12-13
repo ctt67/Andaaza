@@ -140,48 +140,45 @@ export default async function Home() {
   const playing = typeof weekly === "number" ? weekly : 0;
 
   return (
-    <div className="space-y-5">
-      <header className="space-y-2.5 pt-1">
+    <div className="space-y-4">
+      <header className="space-y-2 pt-0">
         {playing >= 50 && (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-marigold/15 px-2.5 py-1 text-xs font-extrabold text-marigold">
             <span className="h-[7px] w-[7px] rounded-full bg-marigold" />
             {playing} fans playing this week
           </span>
         )}
-        <h1 className="font-display text-[2.55rem] font-extrabold leading-[0.92] tracking-[-0.05em]">
+        <h1 className="font-display text-[2.05rem] font-extrabold leading-[0.95] tracking-[-0.045em]">
           Think you know the show better than everyone? Prove it.
         </h1>
-        <p className="max-w-[36ch] leading-snug text-muted">Episode se pehle bata kya hoga. Get it right and climb past other fans.</p>
+        <p className="max-w-[40ch] text-sm leading-snug text-muted">Episode se pehle bata kya hoga. Get it right and climb past other fans.</p>
       </header>
 
 
       <HomeShows shows={shows} />
 
-      <section aria-label="How it works" className="rounded-[24px] bg-violet-2 px-4 pb-1 pt-4">
-        <div className="mb-3 flex items-baseline justify-between gap-3">
+      <section aria-label="How it works" className="rounded-[24px] bg-violet-2 px-3 pt-3">
+        <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
           <h2 className="font-display text-[1.05rem] font-bold">How it works</h2>
           <Link href="/how-to-play" className="text-xs font-bold text-marigold underline-offset-4 hover:underline">
             How to play ›
           </Link>
         </div>
-        <ol>
+        <ol className="grid grid-cols-2 gap-2 pb-3">
           {JOURNEY.map((j, i) => (
-            <li key={j.when} className="relative flex gap-3 pb-3.5">
-              {i < JOURNEY.length - 1 && <span aria-hidden className="absolute bottom-0 left-[13px] top-[30px] w-0.5 bg-violet-3" />}
-              <span
-                className={`relative grid h-7 w-7 shrink-0 place-items-center rounded-full font-display text-[13px] font-extrabold ${
-                  j.hot ? "bg-rani text-white" : "bg-ink text-violet"
-                }`}
-              >
-                {i + 1}
-              </span>
-              <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
-                <span className="flex flex-col gap-0.5">
-                  <span className="text-[11px] font-extrabold text-marigold">{j.when}</span>
-                  <span className="text-[0.92rem] font-bold leading-snug">{j.text}</span>
+            <li key={j.when} className="flex flex-col gap-1.5 rounded-[16px] bg-violet-3/60 p-2.5">
+              <span className="flex items-center justify-between gap-2">
+                <span
+                  className={`grid h-6 w-6 shrink-0 place-items-center rounded-full font-display text-xs font-extrabold ${
+                    j.hot ? "bg-rani text-white" : "bg-ink text-violet"
+                  }`}
+                >
+                  {i + 1}
                 </span>
-                {j.chip}
+                <span className="origin-right scale-[0.85]">{j.chip}</span>
               </span>
+              <span className="text-[10.5px] font-extrabold text-marigold">{j.when}</span>
+              <span className="text-[12.5px] font-bold leading-snug">{j.text}</span>
             </li>
           ))}
         </ol>
