@@ -789,7 +789,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                   role="tab"
                   aria-selected={on}
                   onClick={() => {
-                    setQTab(k);
+                    goTo(k, 0);
                     track("q_tab", { tab: k });
                   }}
                   className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-1 py-2.5 text-[12.5px] font-extrabold ${
