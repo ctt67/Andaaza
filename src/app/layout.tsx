@@ -94,6 +94,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               Get results on WhatsApp
             </a>
             <p className="font-display text-base font-extrabold text-ink">Free to play. No money, no betting.</p>
+            <p className="text-[13px] text-ink/90">
+              Brand deals, sponsorships, show requests ya kuch bhi:{" "}
+              <a href={`mailto:${BRAND.email}`} className="font-bold text-marigold underline underline-offset-4">
+                {BRAND.email}
+              </a>
+            </p>
             <p className="max-w-[46ch]">{BRAND.disclaimer}</p>
             <p className="flex gap-5 font-semibold">
               <Link href="/how-to-play" className="hover:text-ink">
