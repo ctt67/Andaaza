@@ -1248,7 +1248,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
               {reveal.map((r) => (
                 <li key={r.pick_id} className="flex items-center gap-3 rounded-[16px] bg-black/15 px-4 py-3">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-semibold opacity-80">{r.event_title}</span>
+                    <span className="block text-sm font-semibold leading-snug opacity-85">{r.event_title}</span>
                     <span className="block font-display text-lg font-bold">
                       {r.option_label}
                       {r.doubled && <span className="ml-2 text-sm text-marigold">x2</span>}
