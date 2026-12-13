@@ -258,7 +258,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   useEffect(() => {
     if (!boardSeason) return;
     void (async () => {
-      const { data } = await supabase.rpc("get_leaderboard", { p_season: boardSeason });
+      const { data } = await supabase.rpc("get_leaderboard", { p_season: null });
       setBoard(((data ?? []) as { user_id: string; display_name: string; points: number }[]).map((r) => ({ ...r, points: Number(r.points) })));
       setBoardLoaded(true);
       const { data: ar } = await supabase.rpc("army_standings", { p_season: boardSeason });
@@ -570,7 +570,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   const myIdx = signedIn && meId ? board.findIndex((b) => b.user_id === meId) : -1;
   const myBoardPts = myIdx >= 0 ? board[myIdx].points : 0;
   const leaderLine = !boardLoaded
-    ? `Who knows ${featured?.name ?? "the show"} best?`
+    ? "Who calls it best?"
     : !top3.length
     ? hi
       ? "Abhi #1 spot khaali hai. Le le."
@@ -578,8 +578,8 @@ export default function Feed({ events, seasons, displayName, challenger, initial
     : myIdx === 0
       ? "You're #1. Everyone is coming for you."
       : myIdx > 0
-        ? `${myIdx} ${myIdx === 1 ? "fan is" : "fans are"} ahead of you on ${featured?.name ?? "this show"}. Catch them.`
-        : `These fans know ${featured?.name ?? "the show"} better than you. Prove them wrong.`;
+        ? `${myIdx} ${myIdx === 1 ? "fan is" : "fans are"} ahead of you. Catch them.`
+        : "These fans call it better than you. Prove them wrong.";
 
   function goTo(tabKey: QTab, i: number) {
     setQTab(tabKey);
