@@ -1,0 +1,3 @@
+-- Applied 13 Dec 2026 via the Supabase connector: push_subscriptions, push_log, pending_pushes()
+-- (only results settled after the browser subscribed), and push counts in insights_extra.
+-- Full definitions live in the database; recreate with pg_get_functiondef if needed.

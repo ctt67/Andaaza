@@ -9,6 +9,7 @@ import { MIN_SAMPLE, formatIST, initials, isLocked, type GameEvent, type Season 
 import ShareButtons from "@/components/ShareButtons";
 import { IMPORT_KEY, inAppBrowser, reminderUrl, resultReminderUrl, signInWithGoogle, track } from "@/lib/client-actions";
 import UsernameAuth from "@/components/UsernameAuth";
+import { canAskPush, turnOnPush } from "@/lib/push-client";
 
 type Props = {
   events: GameEvent[];
@@ -152,6 +153,17 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   const [useUsername, setUseUsername] = useState(false);
   const [inApp, setInApp] = useState(false);
   useEffect(() => setInApp(!!inAppBrowser()), []);
+  const [pushAsk, setPushAsk] = useState(false);
+  const [pushState, setPushState] = useState<"idle" | "busy" | "on" | "denied" | "error">("idle");
+  useEffect(() => setPushAsk(canAskPush()), []);
+  async function askPush(eventId: string) {
+    setPushState("busy");
+    track("push_ask", { event: eventId });
+    const r = await turnOnPush();
+    setPushState(r);
+    track(`push_${r}`, { event: eventId });
+    if (r !== "error") setPushAsk(false);
+  }
   const [origin, setOrigin] = useState("");
   const [changed, setChanged] = useState<string | null>(null);
   const [justPicked, setJustPicked] = useState<string | null>(null);
@@ -904,15 +916,27 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                             >
                               {tc.saveWa}
                             </a>
-                            <a
-                              href={resultReminderUrl(event.title, label, event.lock_at, page)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={() => track("remind_result", { event: event.id })}
-                              className="text-marigold underline-offset-4 hover:underline"
-                            >
-                              {tc.remindResult}
-                            </a>
+                            {pushAsk ? (
+                              <button
+                                onClick={() => askPush(event.id)}
+                                disabled={pushState === "busy"}
+                                className="font-bold text-marigold underline-offset-4 hover:underline"
+                              >
+                                Notify me when the result is in
+                              </button>
+                            ) : pushState === "on" ? (
+                              <span className="text-ink">Notifications on. We&apos;ll ping you with the result.</span>
+                            ) : (
+                              <a
+                                href={resultReminderUrl(event.title, label, event.lock_at, page)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => track("remind_result", { event: event.id })}
+                                className="text-marigold underline-offset-4 hover:underline"
+                              >
+                                {tc.remindResult}
+                              </a>
+                            )}
                           </p>
                         )}
                       </div>

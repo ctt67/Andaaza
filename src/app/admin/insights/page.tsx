@@ -53,7 +53,7 @@ type Extra = {
     username_chosen: number; username_start: number; username_fail: number; done_google: number; done_username: number;
     username_login: number; username_login_fail: number; new_username_accounts: number; with_results_email: number;
   };
-  after_pick: { next_pick: number; whatsapp: number; result_reminder: number; poll_voters: number; picks_per_picker: number | null };
+  after_pick: { next_pick: number; whatsapp: number; result_reminder: number; poll_voters: number; picks_per_picker: number | null; push_asked?: number; push_on?: number; push_subscribers?: number };
   ad: { people: number; pickers: number; picks: number; tried_signin: number; signed_in: number };
 };
 
@@ -100,6 +100,10 @@ const ACTION_NAMES: Record<string, string> = {
   pick_wa: "Shared a pick on WhatsApp",
   remind_result: "Set a result reminder",
   poll_vote: "Voted in the daily poll",
+  push_ask: "Tapped Notify me",
+  push_on: "Turned on notifications",
+  push_denied: "Blocked notifications",
+  push_error: "Notifications failed to turn on",
 };
 
 const FEED_NAMES: Record<string, string> = {
@@ -132,6 +136,10 @@ const FEED_NAMES: Record<string, string> = {
   pick_wa: "Shared pick on WhatsApp",
   remind_result: "Set result reminder",
   poll_vote: "Voted in poll",
+  push_ask: "Tapped Notify me",
+  push_on: "Turned on notifications",
+  push_denied: "Blocked notifications",
+  push_error: "Notifications failed",
 };
 
 const n = (v: number | null | undefined) => Number(v ?? 0);
@@ -404,6 +412,11 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
             <Stat value={n(x.after_pick.whatsapp)} label="Shared a pick on WhatsApp" />
             <Stat value={n(x.after_pick.result_reminder)} label="Set a result reminder" />
             <Stat value={n(x.after_pick.poll_voters)} label="Voted in the daily poll" />
+            <Stat
+              value={n(x.after_pick.push_on)}
+              label="Turned on notifications"
+              sub={`${pct(n(x.after_pick.push_on), n(x.after_pick.push_asked))} of ${n(x.after_pick.push_asked)} who tapped; ${n(x.after_pick.push_subscribers)} browsers subscribed in all`}
+            />
           </div>
         </Card>
       )}

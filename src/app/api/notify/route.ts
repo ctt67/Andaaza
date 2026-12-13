@@ -3,6 +3,7 @@ import { siteUrl } from "@/lib/env";
 import { emailConfigured, sendEmail, unsubscribeUrl } from "@/lib/email";
 import { composeResultEmail, type Open, type Pending } from "@/lib/result-email";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { sendResultPushes } from "@/lib/push";
 
 // Sends one email per player with how their newly settled picks went, plus what's open next.
 // Called every 10 minutes by a Supabase cron job. Safe to call any time: it only sends results
@@ -21,6 +22,14 @@ export async function POST() {
 }
 
 async function run() {
+  // Push first: it reaches guests too, and doesn't depend on the email provider.
+  const push = await sendResultPushes().catch((e) => ({ sent: 0, failed: 0, note: String(e) }));
+  const out = await runEmails();
+  const body = await out.json();
+  return NextResponse.json({ ...body, push }, { status: out.status });
+}
+
+async function runEmails() {
   if (!emailConfigured()) return NextResponse.json({ sent: 0, note: "No email provider key set" });
 
   const db = supabaseAdmin();
