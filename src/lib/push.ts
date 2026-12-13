@@ -36,12 +36,22 @@ export async function sendResultPushes(): Promise<{ sent: number; failed: number
   if (error) return { sent: 0, failed: 0, note: error.message };
   const rows = (data ?? []) as PendingPush[];
 
+  const users = [...new Set(rows.filter((r) => r.signed_in).map((r) => r.user_id))];
+  const armyOf = new Map<string, { label: string; rank_now: number; evicted: boolean }>();
+  if (users.length) {
+    const { data: ar } = await db.rpc("user_armies", { p_users: users });
+    for (const a of (ar ?? []) as { user_id: string; season_slug: string; label: string; rank_now: number; evicted: boolean }[]) {
+      armyOf.set(`${a.user_id}:${a.season_slug}`, { label: a.label, rank_now: Number(a.rank_now), evicted: a.evicted });
+    }
+  }
+
   let sent = 0;
   let failed = 0;
   for (const r of rows.slice(0, 300)) {
+    const army = armyOf.get(`${r.user_id}:${r.season_slug}`);
     const body = r.called
       ? r.signed_in && r.points > 0
-        ? `You called it. +${r.points} points.`
+        ? `You called it. +${r.points} points.${army && !army.evicted ? ` ${army.label} Army is #${army.rank_now}.` : ""}`
         : "You called it. Save your picks next time to keep the points."
       : `Missed. It was ${r.winners ?? "someone else"}.`;
     const payload = JSON.stringify({

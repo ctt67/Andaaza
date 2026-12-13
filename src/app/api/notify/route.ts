@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { siteUrl } from "@/lib/env";
 import { emailConfigured, sendEmail, unsubscribeUrl } from "@/lib/email";
-import { composeResultEmail, type Open, type Pending } from "@/lib/result-email";
+import { composeResultEmail, type Open, type Pending, type UserArmy } from "@/lib/result-email";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { sendResultPushes } from "@/lib/push";
 
@@ -65,6 +65,11 @@ async function runEmails() {
       .limit(40),
   ]);
   const rank = new Map(((board ?? []) as { user_id: string }[]).map((b, i) => [b.user_id, i + 1]));
+  const { data: armyRows } = await db.rpc("user_armies", { p_users: [...byUser.keys()] });
+  const armyOf = new Map<string, UserArmy>();
+  for (const a of (armyRows ?? []) as (UserArmy & { user_id: string })[]) {
+    armyOf.set(`${a.user_id}:${a.season_slug}`, { ...a, rank_now: Number(a.rank_now), points: Number(a.points) });
+  }
   const open: Open[] = ((openRows ?? []) as unknown as { title: string; lock_at: string; seasons: { slug: string; name: string } }[]).map(
     (o) => ({ title: o.title, lock_at: o.lock_at, slug: o.seasons.slug, season: o.seasons.name }),
   );
@@ -73,7 +78,7 @@ async function runEmails() {
   const failures: string[] = [];
   for (const [userId, picks] of byUser) {
     if (sent >= MAX_PER_RUN) break;
-    const msg = compose(picks, rank.get(userId), open, userId);
+    const msg = compose(picks, rank.get(userId), open, userId, armyOf.get(`${userId}:${picks[0].season_slug}`));
     const res = await sendEmail({ to: picks[0].email, ...msg, unsubscribe: unsubscribeUrl(userId) });
     if (!res.ok) {
       failures.push(res.error ?? "unknown");
@@ -92,6 +97,6 @@ async function runEmails() {
   return NextResponse.json({ sent, failures: failures.slice(0, 3) });
 }
 
-function compose(picks: Pending[], rank: number | undefined, open: Open[], userId: string) {
-  return composeResultEmail(picks, rank, open, siteUrl(), unsubscribeUrl(userId));
+function compose(picks: Pending[], rank: number | undefined, open: Open[], userId: string, army?: UserArmy) {
+  return composeResultEmail(picks, rank, open, siteUrl(), unsubscribeUrl(userId), army);
 }

@@ -20,6 +20,7 @@ export type Pending = {
 };
 
 export type Open = { title: string; lock_at: string; slug: string; season: string };
+export type UserArmy = { season_slug: string; label: string; rank_now: number; points: number; evicted: boolean };
 
 const C = {
   bg: "#241552",
@@ -43,6 +44,7 @@ export function composeResultEmail(
   open: Open[],
   site: string,
   unsub: string,
+  army?: UserArmy,
 ) {
   const hi = picks.every((p) => (p.show_language ?? "hi") === "hi");
   const name = picks[0].display_name;
@@ -142,6 +144,15 @@ export function composeResultEmail(
         bestWin
           ? `<tr><td colspan="2" style="padding-top:6px">
         <a href="${site}/p/${bestWin.pick_id}?s=email" style="display:inline-block;background:${C.ink};color:${C.rani};text-decoration:none;font-family:${HEAD};font-size:15px;padding:12px 20px;border-radius:999px">${hi ? "Saboot share kar" : "Share your proof card"}</a>
+      </td></tr>`
+          : ""
+      }
+      ${
+        army && total > 0
+          ? `<tr><td colspan="2" style="padding-top:18px;font-family:${BODY};font-size:14px;color:${C.muted}">
+        ${army.evicted
+          ? `${esc(army.label)} is out, so your points aren't helping an army right now. <a href="${site}/play/${army.season_slug}?s=email" style="color:${C.ink};text-decoration:underline">Pick a new army</a>`
+          : `Your points also went to <span style="color:${C.ink};font-weight:700">${esc(army.label)} Army</span>, now #${army.rank_now} with ${army.points} pts. <a href="${site}/leaderboard?view=armies&s=email" style="color:${C.ink};text-decoration:underline">See the armies</a>`}
       </td></tr>`
           : ""
       }
