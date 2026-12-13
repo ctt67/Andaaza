@@ -601,6 +601,9 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   }
 
   const sheetEvent = pickSheet ? events.find((e) => e.id === pickSheet) : undefined;
+  // Guests on their first picks, or anyone inside Instagram's browser (Google sign-in is blocked there):
+  // the WhatsApp channel is the one way we can reach them again, so it leads the sheet.
+  const waFirst = !signedIn && (inApp || pickedCount <= 2);
   const sheetPick = sheetEvent ? mine[sheetEvent.id] : undefined;
   const sheet = (() => {
     if (!sheetEvent || !sheetPick) return null;
@@ -1070,6 +1073,17 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                 Guest = half points. Signed in, this pick is worth +{sheet.pts}.
               </p>
             )}
+            {waFirst && (
+              <a
+                href={BRAND.whatsappChannel}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => track("wa_channel", { from: "sheet_first", guest: !signedIn, inapp: inApp })}
+                className="block rounded-2xl bg-[#25d366] px-3 py-3 text-center font-display text-[15px] font-extrabold text-[#0b2b17]"
+              >
+                Result aate hi WhatsApp pe pata chalega: channel join kar
+              </a>
+            )}
             <div className="flex gap-2.5">
               {origin && (
                 <a
@@ -1077,7 +1091,9 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => track("pick_wa", { event: sheetEvent.id, from: "sheet" })}
-                  className="flex min-h-[50px] flex-1 items-center justify-center rounded-2xl bg-[#25d366] px-2 text-center font-display text-[15px] font-extrabold text-[#0b2b17]"
+                  className={`flex min-h-[50px] flex-1 items-center justify-center rounded-2xl px-2 text-center font-display text-[15px] font-extrabold ${
+                    waFirst ? "border-2 border-[#25d366] text-[#0b6b34]" : "bg-[#25d366] text-[#0b2b17]"
+                  }`}
                 >
                   {sheet.shareLabel}
                 </a>
@@ -1103,15 +1119,26 @@ export default function Feed({ events, seasons, displayName, challenger, initial
             ) : pushState === "on" ? (
               <p className="text-center text-[13px] text-[#6b5a99]">Notifications on. We&apos;ll ping you with the result.</p>
             ) : null}
-            <a
-              href={BRAND.whatsappChannel}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => track("wa_channel", { from: "sheet", guest: !signedIn })}
-              className="block rounded-2xl border-2 border-[#25d366] px-3 py-2.5 text-center text-[14px] font-extrabold text-[#0b6b34]"
-            >
-              Result aate hi WhatsApp pe: join the channel
-            </a>
+            {!waFirst && (
+              <a
+                href={BRAND.whatsappChannel}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => track("wa_channel", { from: "sheet", guest: !signedIn })}
+                className="block rounded-2xl border-2 border-[#25d366] px-3 py-2.5 text-center text-[14px] font-extrabold text-[#0b6b34]"
+              >
+                Result aate hi WhatsApp pe: join the channel
+              </a>
+            )}
+            {pickedCount === 3 && (
+              <Link
+                href="/quiz?s=sheet"
+                onClick={() => track("quiz_teaser", { from: "sheet" })}
+                className="block text-center text-[13px] font-bold text-[#1c1042] underline underline-offset-4"
+              >
+                Bonus: aaj ka quiz khel, 5 sawaal, extra points ›
+              </Link>
+            )}
             {!signedIn && (
               <p className="text-center text-[13px] text-[#6b5a99]">
                 <button
