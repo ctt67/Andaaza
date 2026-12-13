@@ -82,6 +82,14 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 </Link>
               ))}
             </nav>
+            <a
+              href={BRAND.whatsappChannel}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-2 text-sm font-bold text-[#0b2e17]"
+            >
+              Get results on WhatsApp
+            </a>
             <p className="max-w-[46ch]">{BRAND.disclaimer}</p>
             <p className="flex gap-5 font-semibold">
               <Link href="/terms" className="hover:text-ink">

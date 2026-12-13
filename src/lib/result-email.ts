@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/brand";
 // The "your results are in" email. Pure: no env or network, so it can be previewed locally.
 import { formatIST } from "@/lib/types";
 
@@ -168,6 +169,14 @@ export function composeResultEmail(
       : ""
   }
 
+  <tr><td style="height:14px;line-height:14px;font-size:0">&nbsp;</td></tr>
+  <tr><td bgcolor="${C.card}" style="background:${C.card};border-radius:26px;padding:18px 22px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr><td style="font-family:${BODY};font-size:14px;line-height:1.5;color:${C.ink};padding-bottom:12px">${hi ? "Har episode ke baad results aur naye picks, seedha WhatsApp pe." : "Results and new picks after every episode, straight to WhatsApp."}</td></tr>
+      <tr><td><a href="${BRAND.whatsappChannel}" style="display:inline-block;background:#25D366;color:#0b2e17;text-decoration:none;font-family:${HEAD};font-size:15px;padding:11px 18px;border-radius:999px">${hi ? "WhatsApp channel follow kar" : "Follow on WhatsApp"}</a></td></tr>
+    </table>
+  </td></tr>
+
   <tr><td style="font-family:${BODY};font-size:11px;line-height:1.5;color:${C.muted};padding:20px 6px 0">${esc(footer)} <a href="${unsub}" style="color:${C.muted}">${hi ? "Ye emails band karo" : "Stop these emails"}</a></td></tr>
 </table>
 </td></tr></table></body></html>`;
@@ -186,6 +195,8 @@ export function composeResultEmail(
     next.length ? (hi ? "Agla andaaza:" : "Your next calls:") : "",
     ...next.map((o) => `- ${o.title} (${o.season}), locks ${formatIST(o.lock_at)}`),
     playUrl,
+    "",
+    `${hi ? "WhatsApp channel" : "Follow on WhatsApp"}: ${BRAND.whatsappChannel}`,
     "",
     footer,
     `${hi ? "Ye emails band karo" : "Stop these emails"}: ${unsub}`,

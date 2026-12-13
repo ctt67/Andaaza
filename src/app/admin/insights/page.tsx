@@ -104,6 +104,7 @@ const ACTION_NAMES: Record<string, string> = {
   push_on: "Turned on notifications",
   push_denied: "Blocked notifications",
   push_error: "Notifications failed to turn on",
+  wa_channel: "Tapped the WhatsApp channel",
 };
 
 const FEED_NAMES: Record<string, string> = {
@@ -140,6 +141,7 @@ const FEED_NAMES: Record<string, string> = {
   push_on: "Turned on notifications",
   push_denied: "Blocked notifications",
   push_error: "Notifications failed",
+  wa_channel: "Opened WhatsApp channel",
 };
 
 const n = (v: number | null | undefined) => Number(v ?? 0);

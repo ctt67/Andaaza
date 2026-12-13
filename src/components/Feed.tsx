@@ -7,8 +7,9 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { copy, langFor } from "@/lib/copy";
 import { MIN_SAMPLE, formatIST, initials, isLocked, type GameEvent, type Season } from "@/lib/types";
 import ShareButtons from "@/components/ShareButtons";
-import { IMPORT_KEY, inAppBrowser, reminderUrl, resultReminderUrl, signInWithGoogle, track } from "@/lib/client-actions";
+import { IMPORT_KEY, inAppBrowser, reminderUrl, signInWithGoogle, track } from "@/lib/client-actions";
 import UsernameAuth from "@/components/UsernameAuth";
+import { BRAND } from "@/lib/brand";
 import { canAskPush, turnOnPush } from "@/lib/push-client";
 
 type Props = {
@@ -928,13 +929,13 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                               <span className="text-ink">Notifications on. We&apos;ll ping you with the result.</span>
                             ) : (
                               <a
-                                href={resultReminderUrl(event.title, label, event.lock_at, page)}
+                                href={BRAND.whatsappChannel}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                onClick={() => track("remind_result", { event: event.id })}
+                                onClick={() => track("wa_channel", { from: "pick" })}
                                 className="text-marigold underline-offset-4 hover:underline"
                               >
-                                {tc.remindResult}
+                                Get the result on WhatsApp
                               </a>
                             )}
                           </p>
@@ -1249,6 +1250,16 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                 {stats.streak >= stats.best_streak && stats.streak > 1 ? ". Your best yet." : "."}
               </p>
             )}
+
+            <a
+              href={BRAND.whatsappChannel}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => track("wa_channel", { from: "reveal" })}
+              className="block rounded-full bg-[#25D366] px-4 py-2.5 text-center text-sm font-bold text-[#0b2e17]"
+            >
+              Get every result on WhatsApp
+            </a>
 
             {!signedIn ? (
               <div className="space-y-3 rounded-[20px] bg-marigold p-4 text-violet">
