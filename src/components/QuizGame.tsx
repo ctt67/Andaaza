@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { track } from "@/lib/client-actions";
+import SaveNudge, { canNudge } from "@/components/SaveNudge";
 
 type Question = {
   q: string;
@@ -54,6 +55,10 @@ export default function QuizGame() {
   const [error, setError] = useState<string | null>(null);
   const [showing, setShowing] = useState<number | null>(null); // index of the answered question still on screen
   const [now, setNow] = useState(() => Date.now());
+  const [nudge, setNudge] = useState(false);
+  useEffect(() => {
+    setNudge(canNudge("quiz_streak"));
+  }, []);
 
   const refreshMe = useCallback(async () => {
     const [{ data: st }, { data: stats }] = await Promise.all([supabase.rpc("my_streak"), supabase.rpc("get_my_stats")]);
@@ -235,6 +240,14 @@ export default function QuizGame() {
               Miss kiya toh streak zero.{streak?.saver_left ? " Is hafte ek free streak-saver bacha hai." : ""}
             </p>
           </div>
+          {quiz.guest && s >= 2 && nudge && (
+            <SaveNudge
+              from="quiz_streak"
+              title={`Day ${s} streak! Isse bacha le.`}
+              body="Guest pe streak sirf is browser mein hai. Clear hua toh zero. Google se save kar, ya WhatsApp channel join kar taaki kal ka quiz yaad rahe."
+              onDismiss={() => setNudge(false)}
+            />
+          )}
           <a
             href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
             target="_blank"

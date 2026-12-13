@@ -11,6 +11,7 @@ import { IMPORT_KEY, inAppBrowser, reminderUrl, signInWithGoogle, track } from "
 import UsernameAuth from "@/components/UsernameAuth";
 import { BRAND } from "@/lib/brand";
 import DleTeaser from "@/components/DleTeaser";
+import SaveNudge, { canNudge } from "@/components/SaveNudge";
 import { canAskPush, turnOnPush } from "@/lib/push-client";
 
 type Props = {
@@ -215,6 +216,11 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   const pollIds = useMemo(() => new Set(polls.map((p) => p.id)), [polls]);
   const seasonById = useMemo(() => Object.fromEntries(seasons.map((s) => [s.id, s])), [seasons]);
   const signedIn = !!user && !user.is_anonymous;
+  // The save card at the 3rd pick follows the once-per-visit, 3-days-after-dismiss rule.
+  const [nudgeThird, setNudgeThird] = useState(false);
+  useEffect(() => {
+    setNudgeThird(canNudge("third_pick"));
+  }, []);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 30000);
@@ -1139,7 +1145,15 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                 Bonus: aaj ka quiz khel, 5 sawaal, extra points ›
               </Link>
             )}
-            {!signedIn && (
+            {!signedIn && pickedCount === 3 && nudgeThird ? (
+              <SaveNudge
+                from="third_pick"
+                tone="light"
+                title="3 picks ho gaye. Ab save kar le."
+                body={`Guest pe half points milte hain, aur browser clear hua toh picks gayi. Google se save kar toh ye pick +${sheet.pts} ka. WhatsApp pe result bhi aayega.`}
+                onDismiss={() => setNudgeThird(false)}
+              />
+            ) : !signedIn && (
               <p className="text-center text-[13px] text-[#6b5a99]">
                 <button
                   onClick={() => {
@@ -1349,41 +1363,25 @@ export default function Feed({ events, seasons, displayName, challenger, initial
               );
             })()}
 
-            <a
-              href={BRAND.whatsappChannel}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => track("wa_channel", { from: "reveal" })}
-              className="block rounded-full bg-[#25D366] px-4 py-2.5 text-center text-sm font-bold text-[#0b2e17]"
-            >
-              Get every result on WhatsApp
-            </a>
+            {signedIn && (
+              <a
+                href={BRAND.whatsappChannel}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => track("wa_channel", { from: "reveal" })}
+                className="block rounded-full bg-[#25D366] px-4 py-2.5 text-center text-sm font-bold text-[#0b2e17]"
+              >
+                Get every result on WhatsApp
+              </a>
+            )}
 
             {!signedIn ? (
-              <div className="space-y-3 rounded-[20px] bg-marigold p-4 text-violet">
-                <p className="text-sm font-semibold leading-snug">
-                  {t.revealGuest}
-                </p>
-                <label className="flex items-center gap-3 text-sm font-semibold">
-                  <input
-                    type="checkbox"
-                    checked={adult}
-                    onChange={(e) => setAdult(e.target.checked)}
-                    className="h-5 w-5 accent-violet"
-                  />
-                  <span>I&apos;m 18 or older and agree to the terms</span>
-                </label>
-                {error && <p className="text-sm font-bold text-rani">{error}</p>}
-                <button
-                  onClick={() => {
-                    if (adult) writeSeen(reveal.map((r) => r.pick_id));
-                    void lockIn();
-                  }}
-                  className="w-full rounded-full bg-violet px-5 py-3 font-display text-lg font-bold text-ink"
-                >
-                  Get full points with Google
-                </button>
-              </div>
+              <SaveNudge
+                from="reveal"
+                dismissable={false}
+                title={revealPoints > 0 ? `Sahi nikla! Ye +${revealPoints} abhi kaccha hai.` : "Points save kar le."}
+                body="Guest ho, toh half points. Browser clear hua toh sab gaya. Google se save kar toh points double, aur WhatsApp pe har result."
+              />
             ) : (
               bestReveal && (
                 <Link
