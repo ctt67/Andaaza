@@ -7,7 +7,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { copy, langFor } from "@/lib/copy";
 import { MIN_SAMPLE, formatIST, initials, isLocked, type GameEvent, type Season } from "@/lib/types";
 import ShareButtons from "@/components/ShareButtons";
-import { IMPORT_KEY, inAppBrowser, reminderUrl, signInWithGoogle, track } from "@/lib/client-actions";
+import { claimReferral, IMPORT_KEY, inAppBrowser, refCode, reminderUrl, signInWithGoogle, track } from "@/lib/client-actions";
 import UsernameAuth from "@/components/UsernameAuth";
 import { BRAND } from "@/lib/brand";
 import DleTeaser from "@/components/DleTeaser";
@@ -205,6 +205,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   const [topView, setTopView] = useState<"players" | "armies">("players");
   const [qIndex, setQIndex] = useState<Record<QTab, number>>({ daily: 0, week: 0, season: 0 });
   const [pickSheet, setPickSheet] = useState<string | null>(null);
+  const [refBonus, setRefBonus] = useState(false);
   const [switchedFrom, setSwitchedFrom] = useState<Record<string, string>>({});
   const [board, setBoard] = useState<{ user_id: string; display_name: string; points: number; is_guest?: boolean }[]>([]);
   const [startedAt, setStartedAt] = useState(false);
@@ -412,6 +413,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
         setTimeout(() => setChanged((c) => (c === event.id ? null : c)), 2000);
       }
       await Promise.all([loadCrowd(), loadChallenger()]);
+      if (!pollIds.has(event.id) && (await claimReferral(current.id))) setRefBonus(true);
     } catch (e) {
       console.error(e);
       const msg = (e as { message?: string })?.message ?? "";
@@ -620,11 +622,12 @@ export default function Feed({ events, seasons, displayName, challenger, initial
     const tag = (TIER_LABEL[tier] ?? TIER_LABEL.race)[kind === "army" ? "support" : kind];
     const rivals = armyRows.filter((a) => a.id !== sheetPick.option_id && a.n > 0).map((a) => a.label);
     const page = featured ? `${origin}/play/${featured.slug}` : origin;
+    const r = user ? `&r=${refCode(user.id)}` : "";
     let kicker = "Locked in";
     let big = label;
     let body = "";
     let shareLabel = hi ? "Dost se pooch" : "Ask a friend";
-    let shareText = `${sheetEvent.title} Mera andaaza: ${label}. Tera? ${page}?s=wa`;
+    let shareText = `${sheetEvent.title} Mera andaaza: ${label}. Tera? Mere link se khel, dono ko +25: ${page}?s=wa${r}`;
     const fromId = switchedFrom[sheetEvent.id];
     const fromLabel = fromId ? sheetEvent.options.find((o) => o.id === fromId)?.label : undefined;
     if (kind === "army" && fromLabel) {
@@ -632,7 +635,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
       big = `${label} Army`;
       body = `Your points came with you. ${fromLabel} Army just dropped your points, and ${label} Army gained them. Everything you score from now on counts for ${label}.`;
       shareLabel = "Bring a friend";
-      shareText = `Main ab ${label} Army mein hoon. Tu kiske saath hai? ${page}?s=wa`;
+      shareText = `Main ab ${label} Army mein hoon. Tu kiske saath hai? Mere link se khel, dono ko +25: ${page}?s=wa${r}`;
     } else if (kind === "army") {
       kicker = "You joined";
       big = `${label} Army`;
@@ -647,7 +650,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
               ? `${label} Army is in the race, right behind ${rivals[0]} Army. Bring friends and take the top spot.`
               : `${label} Army is in the race. Bring friends and push them to the top.`;
       shareLabel = "Bring a friend";
-      shareText = `Main ${label} Army mein hoon. Tu kiske saath hai? ${page}?s=wa`;
+      shareText = `Main ${label} Army mein hoon. Tu kiske saath hai? Mere link se khel, dono ko +25: ${page}?s=wa${r}`;
     } else if (kind === "exit" && roadies) {
       big = `${label} voted out`;
       body =
@@ -657,7 +660,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
             ? `Nobody is talking about ${label} going out. If it happens, you called what everyone missed.`
             : `Fans are split on this one. If ${label} goes, you read the game better than most.`;
       shareLabel = `Dare a ${label} fan`;
-      shareText = `${label} ka vote out pakka. Bet? ${page}?s=wa`;
+      shareText = `${label} ka vote out pakka. Bet? Mere link se khel, dono ko +25: ${page}?s=wa${r}`;
     } else if (kind === "exit") {
       big = `${label} goes home`;
       body =
@@ -667,7 +670,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
             ? `Nobody is talking about ${label} leaving. ${label} Army thinks they're safe. If it happens, you called what everyone missed.`
             : `Fans are split on this one. If ${label} goes, you read the house better than most.`;
       shareLabel = `Dare a ${label} fan`;
-      shareText = `${label} ghar ja raha hai. Bet? ${page}?s=wa`;
+      shareText = `${label} ghar ja raha hai. Bet? Mere link se khel, dono ko +25: ${page}?s=wa${r}`;
     } else {
       body =
         tier === "leader"
@@ -1079,7 +1082,17 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                 Guest = half points. Signed in, this pick is worth +{sheet.pts}.
               </p>
             )}
+            {refBonus && (
+              <p className="rounded-2xl bg-[#ffd166] px-3 py-2.5 text-center font-display text-[15px] font-extrabold text-[#3b0a45]">
+                Dost ke link se aaya: tujhe aur tere dost ko +25
+              </p>
+            )}
             {waFirst && <FollowRow from="sheet_first" big guest={!signedIn} inApp={inApp} />}
+            {origin && (
+              <p className="-mb-1 text-center text-[13px] font-extrabold text-[#1c1042]">
+                Dost tere link se 2 picks kare: dono ko +25
+              </p>
+            )}
             <div className="flex gap-2.5">
               {origin && (
                 <a

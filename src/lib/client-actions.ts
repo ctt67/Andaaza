@@ -52,6 +52,30 @@ export function visitSource(): string {
   }
 }
 
+// Referrals: ?r=<code> on a share link. The first code a browser sees is kept until the friend gets credited.
+const REF_KEY = "andaaza_ref";
+export function refCode(userId: string): string {
+  return userId.replace(/-/g, "").slice(0, 10);
+}
+export function captureRef() {
+  const r = new URLSearchParams(window.location.search).get("r")?.toLowerCase() ?? "";
+  if (!/^[0-9a-f]{10}$/.test(r)) return;
+  const ls = store();
+  if (ls && !ls.getItem(REF_KEY)) ls.setItem(REF_KEY, r);
+}
+// After a pick: credits the friend who shared the link once this player has 2 picks. Returns true the moment it pays out.
+export async function claimReferral(myId: string): Promise<boolean> {
+  const ls = store();
+  const code = ls?.getItem(REF_KEY);
+  if (!code || code === "done" || code === refCode(myId)) return false;
+  const { data, error } = await supabaseBrowser().rpc("claim_referral", { p_code: code });
+  if (error) return false;
+  const status = (data as { status?: string } | null)?.status ?? "";
+  if (["credited", "credited_now", "bad_code", "not_new"].includes(status)) ls?.setItem(REF_KEY, "done");
+  if (status === "credited_now") track("ref_credit", {});
+  return status === "credited_now";
+}
+
 // The source of this browser's first visit. Every later action is credited to it.
 export function firstSource(): string {
   const ls = store();

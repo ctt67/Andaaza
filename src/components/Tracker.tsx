@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { firstSource, NOTRACK_KEY, reloginWithGoogle, track, visitSource } from "@/lib/client-actions";
+import { captureRef, firstSource, NOTRACK_KEY, reloginWithGoogle, track, visitSource } from "@/lib/client-actions";
 
 // Records a page view on every route change, and "signin_done" when Google sends someone back.
 export default function Tracker() {
@@ -29,6 +29,11 @@ export default function Tracker() {
       // Storage blocked.
     }
     firstSource();
+    try {
+      captureRef();
+    } catch {
+      // Storage blocked.
+    }
     track("page_view", {
       path: pathname.slice(0, 120),
       via: isFirst ? visitSource() : "inside",
