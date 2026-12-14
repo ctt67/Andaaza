@@ -537,14 +537,20 @@ export default function Feed({ events, seasons, displayName, challenger, initial
     (finaleLock && new Date(e.lock_at).getTime() >= new Date(finaleLock).getTime() - 36 * 3600 * 1000)
       ? "season"
       : "week";
-  const sortQ = (list: GameEvent[]) =>
-    [...list].sort((a, b) => {
+  // A negative sort (-1 to -99) pins an open question into the soonest-locking group, placed by |sort|.
+  const sortQ = (list: GameEvent[]) => {
+    const earliest = Math.min(...list.filter((e) => order(e) === 0).map((e) => new Date(e.lock_at).getTime()));
+    const pinned = (e: GameEvent) => order(e) === 0 && e.sort < 0 && e.sort > -100;
+    const tOf = (e: GameEvent) => (pinned(e) ? earliest : new Date(e.lock_at).getTime());
+    const sOf = (e: GameEvent) => (pinned(e) ? -e.sort : e.sort);
+    return [...list].sort((a, b) => {
       const d = order(a) - order(b);
       if (d) return d;
-      const ta = new Date(a.lock_at).getTime();
-      const tb = new Date(b.lock_at).getTime();
-      return order(a) === 0 ? ta - tb || a.sort - b.sort : tb - ta;
+      const ta = tOf(a);
+      const tb = tOf(b);
+      return order(a) === 0 ? ta - tb || sOf(a) - sOf(b) : tb - ta;
     });
+  };
   const qLists: Record<QTab, GameEvent[]> = {
     daily: sortQ(showPolls),
     week: sortQ(showEvents.filter((e) => tabOf(e) === "week")),
