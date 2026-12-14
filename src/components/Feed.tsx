@@ -1079,17 +1079,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                 Guest = half points. Signed in, this pick is worth +{sheet.pts}.
               </p>
             )}
-            {waFirst && (
-              <a
-                href={BRAND.whatsappChannel}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => track("wa_channel", { from: "sheet_first", guest: !signedIn, inapp: inApp })}
-                className="block rounded-2xl bg-[#25d366] px-3 py-3 text-center font-display text-[15px] font-extrabold text-[#0b2b17]"
-              >
-                Result aate hi WhatsApp pe pata chalega: channel join kar
-              </a>
-            )}
+            {waFirst && <FollowRow from="sheet_first" big guest={!signedIn} inApp={inApp} />}
             <div className="flex gap-2.5">
               {origin && (
                 <a
@@ -1125,17 +1115,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
             ) : pushState === "on" ? (
               <p className="text-center text-[13px] text-[#6b5a99]">Notifications on. We&apos;ll ping you with the result.</p>
             ) : null}
-            {!waFirst && (
-              <a
-                href={BRAND.whatsappChannel}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => track("wa_channel", { from: "sheet", guest: !signedIn })}
-                className="block rounded-2xl border-2 border-[#25d366] px-3 py-2.5 text-center text-[14px] font-extrabold text-[#0b6b34]"
-              >
-                Result aate hi WhatsApp pe: join the channel
-              </a>
-            )}
+            {!waFirst && <FollowRow from="sheet" guest={!signedIn} inApp={inApp} />}
             {pickedCount === 3 && (
               <Link
                 href="/quiz?s=sheet"
@@ -1400,6 +1380,37 @@ export default function Feed({ events, seasons, displayName, challenger, initial
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+
+// Result reminder: Instagram (same app for most players) and the WhatsApp channel, side by side.
+function FollowRow({ from, big, guest, inApp }: { from: string; big?: boolean; guest: boolean; inApp: boolean }) {
+  const pad = big ? "py-3 text-[15px]" : "py-2.5 text-[14px]";
+  return (
+    <div className={big ? "space-y-1.5" : "space-y-1"}>
+      <p className="text-center text-[13px] font-extrabold text-[#1c1042]">Result aate hi pata chalega. Follow kar:</p>
+      <div className="flex gap-2.5">
+        <a
+          href={`https://instagram.com/${BRAND.instagram}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => track("ig_follow", { from, guest, inapp: inApp })}
+          className={`flex flex-1 items-center justify-center rounded-2xl bg-[linear-gradient(45deg,#f9ce34,#ee2a7b,#6228d7)] px-2 text-center font-display font-extrabold text-white ${pad}`}
+        >
+          Instagram
+        </a>
+        <a
+          href={BRAND.whatsappChannel}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => track("wa_channel", { from, guest, inapp: inApp })}
+          className={`flex flex-1 items-center justify-center rounded-2xl bg-[#25d366] px-2 text-center font-display font-extrabold text-[#0b2b17] ${pad}`}
+        >
+          WhatsApp
+        </a>
+      </div>
     </div>
   );
 }
