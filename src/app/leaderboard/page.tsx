@@ -53,7 +53,7 @@ export default async function LeaderboardPage({
           {season ? season.name : "All shows"} · {week ? "this week" : "all season"}
         </p>
         <h1 className="font-display text-[2.9rem] font-extrabold leading-[0.92] tracking-[-0.035em]">
-          Sabse sahi andaaza
+          Top fans
         </h1>
         <p className="max-w-[36ch] leading-snug text-muted">
           Right calls score 50, 75 or 100: the fewer fans who picked it, the more you get. Plus 5 for every pick, right or wrong. Guests get half.

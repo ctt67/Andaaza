@@ -143,7 +143,7 @@ export function composeResultEmail(
       ${
         bestWin
           ? `<tr><td colspan="2" style="padding-top:6px">
-        <a href="${site}/p/${bestWin.pick_id}?s=email" style="display:inline-block;background:${C.ink};color:${C.rani};text-decoration:none;font-family:${HEAD};font-size:15px;padding:12px 20px;border-radius:999px">${hi ? "Saboot share kar" : "Share your proof card"}</a>
+        <a href="${site}/p/${bestWin.pick_id}?s=email" style="display:inline-block;background:${C.ink};color:${C.rani};text-decoration:none;font-family:${HEAD};font-size:15px;padding:12px 20px;border-radius:999px">Share your proof card</a>
       </td></tr>`
           : ""
       }
@@ -203,7 +203,7 @@ export function composeResultEmail(
     ),
     "",
     rank ? (hi ? `Overall rank: #${rank}` : `Overall rank: #${rank}`) : "",
-    bestWin ? `${hi ? "Saboot" : "Proof card"}: ${site}/p/${bestWin.pick_id}?s=email` : "",
+    bestWin ? `Proof card: ${site}/p/${bestWin.pick_id}?s=email` : "",
     "",
     next.length ? (hi ? "Agla andaaza:" : "Your next calls:") : "",
     ...next.map((o) => `- ${o.title} (${o.season}), locks ${formatIST(o.lock_at)}`),

@@ -14,7 +14,7 @@ type Params = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id } = await params;
   const r = await getReceipt(id);
-  if (!r) return { title: "Saboot not found" };
+  if (!r) return { title: "Proof card not found" };
   const title = `${copy(langFor({ name: r.season_name })).receiptLead(r.display_name)}: ${r.option_label}`;
   return { title, description: `${r.event_title}, ${r.season_name}`, openGraph: { title } };
 }

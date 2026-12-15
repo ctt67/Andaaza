@@ -247,7 +247,7 @@ export function EditName({ current }: { current: string }) {
   return (
     <form onSubmit={save} className="space-y-2">
       <label className="block space-y-1.5">
-        <span className="text-sm font-semibold text-muted">Name on the leaderboard and your saboot</span>
+        <span className="text-sm font-semibold text-muted">Name on the leaderboard and your proof cards</span>
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
