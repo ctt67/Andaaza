@@ -24,7 +24,7 @@ export const SHOW_FACTS: ShowFacts[] = [
   {
     slug: "bigg-boss-telugu-10",
     name: "Bigg Boss Telugu 10",
-    live: true,
+    live: false,
     host: "Nagarjuna Akkineni",
     watch: "Star Maa and JioHotstar",
     airs: "every night at 9:30 pm on Star Maa",
@@ -43,7 +43,7 @@ export const SHOW_FACTS: ShowFacts[] = [
   {
     slug: "bigg-boss-tamil-10",
     name: "Bigg Boss Tamil 10",
-    live: true,
+    live: false,
     host: "Vijay Sethupathi",
     watch: "Vijay TV and JioHotstar",
     airs: "every night at 9:30 pm on Vijay TV, and 24/7 on JioHotstar",
