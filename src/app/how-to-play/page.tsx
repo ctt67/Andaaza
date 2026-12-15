@@ -90,13 +90,12 @@ export default function HowToPlayPage() {
       </section>
 
       <Card title="The questions">
-        <p>Every show has three tabs. Answer one question at a time and tap Next.</p>
         <p>
-          <strong>Daily:</strong> one quick poll a day. Just for fun, no points.
-          <br />
-          <strong>This week:</strong> the eviction, tasks, twists. These lock before the episode.
-          <br />
-          <strong>Whole season:</strong> who wins, the runner-up, the finale. These stay open until finale night.
+          Each show has one stack of open questions, soonest to lock first. Pick, then swipe or tap › for the next one.
+        </p>
+        <p>
+          The eviction, tasks and twists lock before that episode airs. Who wins, the runner-up and the finale stay open
+          until finale night. Polls are just for fun, no points.
         </p>
       </Card>
 

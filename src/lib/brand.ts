@@ -7,7 +7,7 @@ export const BRAND = {
   email: "hello@andaaza.in",
   tagline: "Tera andaaza kya hai?",
   description:
-    "Free reality TV predictions. Call it before it happens, get your saboot, beat your friends.",
+    "Free reality TV prediction game. Guess what happens before the episode airs and beat other fans.",
   disclaimer:
     "Fan-made and free to play. Not affiliated with any show, channel, streaming platform or producer. No money, no prizes, no betting.",
 };

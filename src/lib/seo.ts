@@ -58,7 +58,9 @@ export function seoTitle(e: Pick<GameEvent, "kind" | "title" | "lock_at">, seaso
     case "vote_out":
       return `${seasonName} Vote Out Prediction (${week})`;
     case "task":
-      return `${seasonName} Task Prediction (${week}): OGs or NewGs?`;
+      return /roadies/i.test(seasonName)
+        ? `${seasonName} Task Prediction (${week}): OGs or NewGs?`
+        : `${seasonName} Task Prediction (${week})`;
     case "captain":
       return `${seasonName} Captain Prediction (${week})`;
     default:

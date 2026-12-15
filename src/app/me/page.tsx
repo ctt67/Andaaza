@@ -44,7 +44,7 @@ export default async function MePage() {
     return (
       <div className="space-y-6">
         <h1 className="font-display text-[2.9rem] font-extrabold leading-[0.92] tracking-[-0.035em]">
-          Mera andaaza
+          My picks
         </h1>
         {user && (
           <section className="space-y-2 rounded-[22px] bg-violet-2 p-4">
@@ -72,7 +72,7 @@ export default async function MePage() {
         <SignInCard
           next="/me"
           title="Sign in to see your record"
-          body="Your picks, points, saboots and leagues, all in one place."
+          body="Your picks, points and leagues, all in one place."
         />
       </div>
     );
@@ -120,7 +120,7 @@ export default async function MePage() {
       <header className="space-y-5">
         <div className="flex items-start justify-between gap-4">
           <h1 className="min-w-0 break-words font-display text-[2.9rem] font-extrabold leading-[0.92] tracking-[-0.035em]">
-            {profile?.display_name ?? "Mera andaaza"}
+            {profile?.display_name ?? "My picks"}
           </h1>
           <SignOutButton />
         </div>

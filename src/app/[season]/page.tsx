@@ -58,8 +58,15 @@ export default async function SeasonPage({ params }: Props) {
 
   const winnerEvent = events.find((e) => e.kind === "winner");
   const armyCounts = winnerEvent ? (crowd[winnerEvent.id] ?? {}) : {};
+  // Contestants already evicted drop out of the winner race.
+  const out = new Set(
+    events
+      .filter((e) => e.kind === "eviction" && e.status === "settled")
+      .flatMap((e) => e.options.filter((o) => e.winners.includes(o.id)).map((o) => o.label.trim().toLowerCase())),
+  );
   const army = winnerEvent
     ? winnerEvent.options
+        .filter((o) => !out.has(o.label.trim().toLowerCase()))
         .map((o) => ({ label: o.label, n: armyCounts[o.id] ?? 0 }))
         .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label))
     : [];
@@ -184,7 +191,7 @@ export default async function SeasonPage({ params }: Props) {
                     <span className="block font-display text-lg font-bold leading-snug">{e.title}</span>
                     <span className="block text-sm text-muted">
                       Answer: {answer}.{" "}
-                      {total > 0 ? `${pct(right, total)}% of signed-in fans called it.` : "No signed-in picks."}
+                      {total >= 10 ? `${pct(right, total)}% of signed-in fans called it.` : ""}
                     </span>
                   </Link>
                 </li>

@@ -109,7 +109,7 @@ export default async function EvictionPage({ params }: Props) {
           {!e
             ? `No ${w.eviction} pick is open right now. Check back before ${w.next}.`
             : settled
-              ? `The result is in.${t ? ` ${pct(right, t)}% of ${t} signed-in fans called it.` : ""}`
+              ? `The result is in.${t >= 10 ? ` ${pct(right, t)}% of ${t} signed-in fans called it.` : ""}`
               : locked
                 ? `Picks locked ${formatIST(e.lock_at)} IST. The result comes with the episode.`
                 : `Picks lock ${formatIST(e.lock_at)} IST, before the episode airs.${t ? ` ${t} signed-in ${t === 1 ? "fan has" : "fans have"} picked.` : ""} Updated ${updatedIST()} IST.`}

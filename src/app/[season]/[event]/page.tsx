@@ -89,7 +89,7 @@ export default async function EventPage({ params }: Props) {
         <p className="font-display text-xl font-bold text-muted">{event.title}</p>
         <p className="text-sm leading-relaxed text-muted">
           {settled
-            ? `Result: ${answer}. ${total > 0 ? `${pct(right, total)}% of ${total} signed-in fans called it.` : ""}`
+            ? `Result: ${answer}. ${total >= 10 ? `${pct(right, total)}% of ${total} signed-in fans called it.` : ""}`
             : event.status === "void"
               ? "This prediction was cancelled. No points were given."
               : locked

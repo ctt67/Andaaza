@@ -41,19 +41,19 @@ export default function DleTeaser({ from }: { from: string }) {
         </text>
       </svg>
       <span className="min-w-0 flex-1">
-        <span className="block text-[10.5px] font-black tracking-[0.12em] text-[#ffe08a]">
-          ANDAAZA QUIZ{info ? ` #${info.n}` : ""} · ROZ NAYA
+        <span className="block text-[11.5px] font-extrabold text-[#ffe08a]">
+          Daily quiz{info ? ` #${info.n}` : ""}
         </span>
         <span className="block font-display text-[1.15rem] font-extrabold leading-tight">
-          {info?.done ? `Aaj ${info.correct}/${info.total} sahi 🎯` : "5 Bigg Boss aur Roadies sawaal. Kitne sahi?"}
+          {info?.done ? `${info.correct}/${info.total} right today` : "5 Bigg Boss and Roadies questions. How many can you get?"}
         </span>
         <span className="block text-xs font-bold text-white/80">
-          {info?.done ? "Kal naye sawaal" : "Har sahi jawab pe points"}
+          {info?.done ? "New questions tomorrow" : "Points for every right answer"}
           {info && info.streak > 0 ? ` · 🔥 Day ${info.streak}` : ""}
         </span>
       </span>
       <span className="shrink-0 rounded-full bg-[linear-gradient(180deg,#ffe08a,#ffb627)] px-3 py-1.5 font-display text-sm font-extrabold text-[#3b0a45]">
-        {info?.done ? "Dekho" : "Khelo"}
+        {info?.done ? "See" : "Play"}
       </span>
     </Link>
   );
