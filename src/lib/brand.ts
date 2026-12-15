@@ -4,7 +4,7 @@ export const BRAND = {
   whatsappChannel: "https://whatsapp.com/channel/0029VbELTsPJUM2TizE7qt0p",
   instagram: "andaaza.in", // handle without @
   // Public contact for players, privacy requests and complaints. Never a personal address.
-  email: "hello@andaaza.in",
+  email: "andaaza.help@gmail.com",
   tagline: "Tera andaaza kya hai?",
   description:
     "Free reality TV prediction game. Guess what happens before the episode airs and beat other fans.",

@@ -4,7 +4,7 @@ import { siteUrl } from "@/lib/env";
 // Server-only helpers for result emails.
 
 export const EMAIL_FROM = process.env.EMAIL_FROM ?? "Andaaza <results@andaaza.in>";
-export const EMAIL_REPLY_TO = process.env.EMAIL_REPLY_TO ?? "hello@andaaza.in";
+export const EMAIL_REPLY_TO = process.env.EMAIL_REPLY_TO ?? "andaaza.help@gmail.com";
 
 export function emailConfigured(): boolean {
   return Boolean(process.env.BREVO_API_KEY || process.env.RESEND_API_KEY);
