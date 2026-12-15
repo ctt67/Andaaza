@@ -123,7 +123,7 @@ export default function UsernameAuth({
       {mode === "signup" && (
         <input
           className={field}
-          placeholder="Email for results (optional)"
+          placeholder="Email for results (optional, +25 points)"
           type="email"
           autoComplete="email"
           value={email}
@@ -143,7 +143,7 @@ export default function UsernameAuth({
       )}
       {error && <p className="text-sm font-bold text-rani">{error}</p>}
       <button type="submit" disabled={busy} className={button}>
-        {busy ? "Saving..." : mode === "signup" ? "Save my picks" : "Log in"}
+        {busy ? "Saving..." : mode === "signup" ? "Save my spot" : "Log in"}
       </button>
       <button
         type="button"

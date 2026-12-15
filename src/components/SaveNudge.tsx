@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BRAND } from "@/lib/brand";
 import { signInWithGoogle, track } from "@/lib/client-actions";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import UsernameAuth from "@/components/UsernameAuth";
 
 // A guest is asked to save their progress at most once per visit, and not again for
-// 3 days after saying "Baad mein". The result reveal always shows its ask; it still counts.
+// 3 days after saying "Not now". The result reveal always shows its ask; it still counts.
 const SHOWN_KEY = "andaaza_nudge_shown";
 const OFF_KEY = "andaaza_nudge_off";
 const OFF_MS = 3 * 24 * 60 * 60 * 1000;
@@ -39,20 +39,31 @@ type Props = {
   dismissable?: boolean;
   onDismiss?: () => void;
   tone?: "light" | "gold";
+  // A gate (army ranks) is always shown and doesn't use up the once-per-visit ask.
+  gate?: boolean;
 };
 
-export default function SaveNudge({ from, title, body, dismissable = true, onDismiss, tone = "gold" }: Props) {
+// Username first: it works everywhere, including Instagram's and WhatsApp's browsers where Google is blocked.
+export default function SaveNudge({
+  from,
+  title,
+  body,
+  dismissable = true,
+  onDismiss,
+  tone = "gold",
+  gate = false,
+}: Props) {
   const [adult, setAdult] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    markNudge(from);
+    if (!gate) markNudge(from);
     track("nudge_show", { from });
-  }, [from]);
+  }, [from, gate]);
 
   async function google() {
     if (!adult) {
-      setError("Pehle 18+ wala box tick kar.");
+      setError("Tick the box to confirm you're 18 or older.");
       return;
     }
     setError(null);
@@ -60,17 +71,34 @@ export default function SaveNudge({ from, title, body, dismissable = true, onDis
     const {
       data: { user },
     } = await supabaseBrowser().auth.getUser();
-    await signInWithGoogle(user, window.location.pathname);
+    await signInWithGoogle(
+      user,
+      window.location.pathname + window.location.search,
+    );
   }
 
   return (
-    <div className={`space-y-3 rounded-[20px] p-4 text-left ${tone === "gold" ? "bg-marigold text-violet" : "bg-[#efe6fb] text-[#1c1042]"}`}>
+    <div
+      className={`space-y-3 rounded-[20px] p-4 text-left ${tone === "gold" ? "bg-marigold text-violet" : "bg-[#efe6fb] text-[#1c1042]"}`}
+    >
       <div>
-        <p className="font-display text-[17px] font-extrabold leading-tight">{title}</p>
-        <p className="mt-1 text-[13px] font-semibold leading-snug opacity-90">{body}</p>
+        <p className="font-display text-[17px] font-extrabold leading-tight">
+          {title}
+        </p>
+        <p className="mt-1 text-[13px] font-semibold leading-snug opacity-90">
+          {body}
+        </p>
       </div>
       <label className="flex items-center gap-2.5 text-[13px] font-semibold">
-        <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="h-5 w-5 accent-violet" />
+        <input
+          type="checkbox"
+          checked={adult}
+          onChange={(e) => {
+            setAdult(e.target.checked);
+            if (e.target.checked) setError(null);
+          }}
+          className="h-5 w-5 accent-violet"
+        />
         <span>
           I&apos;m 18+ and agree to the{" "}
           <Link href="/terms" className="underline">
@@ -79,33 +107,29 @@ export default function SaveNudge({ from, title, body, dismissable = true, onDis
         </span>
       </label>
       {error && <p className="text-[13px] font-bold text-rani">{error}</p>}
-      <div className="flex gap-2">
-        <button
-          onClick={google}
-          className="min-h-[48px] flex-1 rounded-2xl bg-violet px-2 font-display text-[15px] font-extrabold text-ink"
-        >
-          Google se save kar
-        </button>
-        <a
-          href={BRAND.whatsappChannel}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => track("wa_channel", { from: `nudge_${from}` })}
-          className="flex min-h-[48px] flex-1 items-center justify-center rounded-2xl bg-[#25d366] px-2 text-center font-display text-[15px] font-extrabold text-[#0b2b17]"
-        >
-          WhatsApp channel
-        </a>
-      </div>
+      <UsernameAuth
+        adult={adult}
+        onNeedAdult={() => track("nudge_need_adult", { from })}
+      />
+      <button
+        onClick={google}
+        className="w-full text-center text-[13px] font-bold underline underline-offset-4"
+      >
+        Or save with Google
+      </button>
       {dismissable && (
         <button
           onClick={() => {
-            safe(() => localStorage.setItem(OFF_KEY, String(Date.now())), undefined);
+            safe(
+              () => localStorage.setItem(OFF_KEY, String(Date.now())),
+              undefined,
+            );
             track("nudge_dismiss", { from });
             onDismiss?.();
           }}
-          className="w-full text-center text-[13px] font-bold underline underline-offset-4 opacity-80"
+          className="w-full text-center text-[13px] font-bold opacity-70"
         >
-          Baad mein
+          Not now
         </button>
       )}
     </div>

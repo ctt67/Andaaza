@@ -243,8 +243,8 @@ export default function QuizGame() {
           {quiz.guest && s >= 2 && nudge && (
             <SaveNudge
               from="quiz_streak"
-              title={`Day ${s} streak! Isse bacha le.`}
-              body="Guest pe streak sirf is browser mein hai. Clear hua toh zero. Google se save kar, ya WhatsApp channel join kar taaki kal ka quiz yaad rahe."
+              title={`Day ${s} streak! Save it.`}
+              body="As a guest, your streak lives only in this browser. If it clears, it's gone. Save your spot to keep it."
               onDismiss={() => setNudge(false)}
             />
           )}

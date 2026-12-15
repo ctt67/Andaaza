@@ -1182,7 +1182,7 @@ export default function Feed({
                     className={`flex items-center gap-2 py-0.5 text-[13px] ${myArmyId === a.id ? "text-[#ff7cc0]" : ""}`}
                   >
                     <span className="w-5 font-display font-extrabold text-muted">
-                      {i + 1}
+                      {!signedIn && i >= 3 ? "?" : i + 1}
                     </span>
                     <span className="min-w-0 flex-1 truncate font-semibold">
                       {a.label} Army
@@ -1197,7 +1197,15 @@ export default function Feed({
                       )}
                     </span>
                     <span className="font-display font-extrabold">
-                      {armyByPts ? `${a.pts}` : ""}
+                      {!signedIn && i >= 3 ? (
+                        <span className="text-[11px] font-bold text-marigold">
+                          Save to see
+                        </span>
+                      ) : armyByPts ? (
+                        `${a.pts}`
+                      ) : (
+                        ""
+                      )}
                     </span>
                   </div>
                 ))
@@ -1898,8 +1906,13 @@ export default function Feed({
               <SaveNudge
                 from="third_pick"
                 tone="light"
-                title="3 picks ho gaye. Ab save kar le."
-                body={`Guest pe half points milte hain, aur browser clear hua toh picks gayi. Google se save kar toh ye pick +${sheet.pts} ka. WhatsApp pe result bhi aayega.`}
+                title="3 picks done. Save your spot."
+                body={(() => {
+                  const army = armyRows.find((a) => a.id === myArmyId)?.label;
+                  return army
+                    ? `You're in ${army} Army. Guests get half points and can't see their army rank. Save your spot so you can come back tomorrow.`
+                    : "Guests get half points and lose their picks if the browser clears. Save your spot so you can come back tomorrow.";
+                })()}
                 onDismiss={() => setNudgeThird(false)}
               />
             ) : (
@@ -2174,10 +2187,10 @@ export default function Feed({
                     className="block rounded-[14px] bg-black/15 px-3 py-2 text-[13px] font-semibold leading-snug"
                   >
                     Your {revealPoints} points also went to{" "}
-                    <strong>{mineA.label} Army</strong>, now #{i + 1}.
-                    {ahead
-                      ? ` ${Math.max(0, ahead.pts - mineA.pts) + 1} more to catch ${ahead.label} Army.`
-                      : " Top of the table."}
+                    <strong>{mineA.label} Army</strong>
+                    {!signedIn && i >= 3
+                      ? ". Save your spot to see where it ranks."
+                      : `, now #${i + 1}.${ahead ? ` ${Math.max(0, ahead.pts - mineA.pts) + 1} more to catch ${ahead.label} Army.` : " Top of the table."}`}
                   </Link>
                 );
               })()}
@@ -2191,7 +2204,7 @@ export default function Feed({
                     ? `+${revealPoints} at half points`
                     : "Save your points"
                 }
-                body="You played as a guest. Sign in with Google to double them and keep your picks safe."
+                body="You played as a guest, so you got half. Save your spot to get full points and see your army rank."
               />
             ) : (
               bestReveal && (
