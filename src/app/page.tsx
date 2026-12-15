@@ -5,7 +5,7 @@ import { getArmies } from "@/lib/armies";
 import { themeFor } from "@/lib/show-art";
 import { BRAND } from "@/lib/brand";
 import { getEvents, getLiveSeasons } from "@/lib/game";
-import { getCrowd, publicClient } from "@/lib/seo";
+import { publicClient } from "@/lib/seo";
 import { isLocked, type GameEvent, type Season } from "@/lib/types";
 
 // The front door: explain the game in one screen (pick, episode, points), put the next question
@@ -146,10 +146,6 @@ export default async function Home() {
   }
 
   const events = await getEvents(supabase, seasons.map((s) => s.id));
-  const crowd = await getCrowd(
-    supabase,
-    events.map((e) => e.id),
-  );
 
   const cards: Card[] = seasons.map((season) => {
     const mine = events.filter((e) => e.season_id === season.id);
@@ -173,7 +169,8 @@ export default async function Home() {
 
   const top = cards.find((c) => firstQuestion(c.open)) ?? cards[0]!;
   const hero = firstQuestion(top.open);
-  const heroPlaying = hero ? Object.values(crowd[hero.id] ?? {}).reduce((t, n) => t + n, 0) : 0;
+  const { data: weekly } = await supabase.rpc("weekly_players");
+  const playing = typeof weekly === "number" ? weekly : 0;
   const showWord = /bigg boss/i.test(top.season.name) ? "Bigg Boss" : top.season.name;
 
   const armies = (await getArmies(supabase, top.season.id))
@@ -214,7 +211,7 @@ export default async function Home() {
           <div className="mt-4 rounded-2xl bg-[#1a0f3d] px-3 py-3">
             <div className="flex items-center justify-between gap-2">
               <span className="rounded-full bg-rani px-2.5 py-1 text-[11px] font-extrabold">{lockLabel(hero.lock_at)}</span>
-              {heroPlaying >= 20 && <span className="text-[11.5px] font-bold text-muted">{heroPlaying} playing</span>}
+              {playing >= 50 && <span className="text-[11.5px] font-bold text-muted">{playing} playing this week</span>}
             </div>
             <p className="mt-2 font-display text-[19px] font-extrabold leading-[1.1] tracking-[-0.02em]">{hero.title}</p>
           </div>
