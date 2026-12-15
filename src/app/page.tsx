@@ -221,12 +221,12 @@ export default async function Home() {
         )}
 
         <TrackedLink
-          href={`/play/${top.season.slug}`}
+          href={hero ? `/play/${top.season.slug}?q=${hero.id}` : `/play/${top.season.slug}`}
           name="home_play"
           props={{ show: top.season.slug, from: "hero" }}
-          className="mt-3 flex h-[54px] items-center justify-center rounded-2xl bg-rani font-display text-lg font-extrabold transition-transform active:scale-[0.98]"
+          className="mt-4 flex h-[58px] items-center justify-center gap-2 rounded-2xl bg-rani font-display text-[19px] font-extrabold text-white shadow-[0_5px_0_#8c004c,0_10px_24px_rgba(229,0,125,0.45)] ring-2 ring-white/25 transition-transform active:translate-y-[3px] active:shadow-[0_2px_0_#8c004c]"
         >
-          Make your first pick
+          Make your first pick <span aria-hidden className="text-[22px] leading-none">›</span>
         </TrackedLink>
         <p className="mt-2 text-center text-xs font-bold text-muted">Free. No sign-up. No money.</p>
       </section>
@@ -242,7 +242,7 @@ export default async function Home() {
             {armies.map((a, i) => (
               <TrackedLink
                 key={a.option_id}
-                href={`/armies/${top.season.slug}/${a.option_id}`}
+                href={`/play/${top.season.slug}?join=${a.option_id}`}
                 name="home_army"
                 props={{ army: a.label }}
                 className={`flex-1 rounded-[14px] px-1.5 py-2.5 text-center no-underline ${i === 0 ? "bg-marigold text-violet" : "bg-violet-2"}`}

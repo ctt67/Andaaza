@@ -305,12 +305,19 @@ export default function Feed({
   const [showAll, setShowAll] = useState(false);
   const [fromAd, setFromAd] = useState(false);
   const [optQuery, setOptQuery] = useState("");
+  const [bonus, setBonus] = useState<string[]>([]);
+  const [joinAsk, setJoinAsk] = useState<string | null>(null);
+  const [linkQ, setLinkQ] = useState<string | null>(null);
+  const [linkJoin, setLinkJoin] = useState<string | null>(null);
   const touchX = useRef<number | null>(null);
   const [pickSheet, setPickSheet] = useState<string | null>(null);
   // Arrived from an ad or a shared link (?s=...): always show the short how-it-works.
   useEffect(() => {
     try {
-      setFromAd(new URLSearchParams(window.location.search).has("s"));
+      const sp = new URLSearchParams(window.location.search);
+      setFromAd(sp.has("s"));
+      setLinkQ(sp.get("q"));
+      setLinkJoin(sp.get("join"));
     } catch {
       // No URL access; fine.
     }
@@ -565,8 +572,8 @@ export default function Feed({
     })();
   }, [supabase, events, eventIds, loadCrowd, loadChallenger, loadStats]);
 
-  async function pick(event: GameEvent, optionId: string) {
-    if (isLocked(event) || busy) return;
+  async function pick(event: GameEvent, optionId: string): Promise<boolean> {
+    if (isLocked(event) || busy) return false;
     setBusy(event.id);
     setError(null);
     try {
@@ -619,9 +626,14 @@ export default function Feed({
         setChanged(event.id);
         setTimeout(() => setChanged((c) => (c === event.id ? null : c)), 2000);
       }
+      if (!pollIds.has(event.id)) {
+        setBonus([]);
+        void claimBonuses(event, optionId, !current.is_anonymous);
+      }
       await Promise.all([loadCrowd(), loadChallenger()]);
       if (!pollIds.has(event.id) && (await claimReferral(current.id)))
         setRefBonus(true);
+      return true;
     } catch (e) {
       console.error(e);
       const msg = (e as { message?: string })?.message ?? "";
@@ -630,8 +642,53 @@ export default function Feed({
           ? "That contestant is already out. Pick someone still in the game."
           : "That pick didn't save. Check your connection and tap it again.",
       );
+      return false;
     } finally {
       setBusy(null);
+    }
+  }
+
+  // Instant points: picking, joining an army, and picking everything open on a show.
+  async function claimBonuses(
+    event: GameEvent,
+    optionId: string,
+    full: boolean,
+  ) {
+    const shown = (n: number) => (full ? n : Math.round(n / 2));
+    const got: string[] = [];
+    const claim = async (kind: string, ref: string) => {
+      const { data } = await supabase.rpc("claim_bonus", {
+        p_kind: kind,
+        p_ref: ref,
+      });
+      const r = data as { status?: string; points?: number } | null;
+      return r?.status === "awarded" ? Number(r.points ?? 0) : 0;
+    };
+    try {
+      const p = await claim("pick", event.id);
+      if (p) got.push(`+${shown(p)} for picking`);
+      if (ARMY_KINDS.has(event.kind)) {
+        const a = await claim("army", event.season_id);
+        const who = event.options.find((o) => o.id === optionId)?.label;
+        if (a) got.push(`+${shown(a)} for joining ${who ?? "your"} Army`);
+      }
+      const left = events.filter(
+        (e) =>
+          e.season_id === event.season_id &&
+          e.id !== event.id &&
+          !isLocked(e) &&
+          !mine[e.id],
+      ).length;
+      if (left === 0) {
+        const w = await claim("sweep", event.season_id);
+        if (w) got.push(`+${shown(w)} for picking every question`);
+      }
+    } catch {
+      // Bonuses are extras; a failure here never blocks the pick.
+    }
+    if (got.length) {
+      setBonus(got);
+      track("bonus", { n: got.length });
     }
   }
 
@@ -973,8 +1030,34 @@ export default function Feed({
 
   useEffect(() => {
     if (!ready || startedAt) return;
-    setDeckIdx(Math.max(0, deck.findIndex(needsPick)));
     setStartedAt(true);
+    // Deep links: ?join=<option> opens the army question with that contestant ready to confirm,
+    // ?q=<question> opens that question. Both use the full queue.
+    const armyQ = linkJoin
+      ? openDeck.find(
+          (e) =>
+            ARMY_KINDS.has(e.kind) &&
+            e.options.some((o) => o.id === linkJoin) &&
+            !isOut(e, linkJoin),
+        )
+      : undefined;
+    const target =
+      armyQ ?? (linkQ ? openDeck.find((e) => e.id === linkQ) : undefined);
+    if (target) {
+      setShowAll(true);
+      setDeckIdx(openDeck.indexOf(target));
+      if (armyQ && linkJoin) setJoinAsk(linkJoin);
+      setTimeout(
+        () =>
+          document
+            .getElementById("deck")
+            ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+        150,
+      );
+      track(armyQ ? "join_link" : "q_link", { event: target.id });
+      return;
+    }
+    setDeckIdx(Math.max(0, deck.findIndex(needsPick)));
     // Only once, when the player's picks have loaded.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
@@ -1243,7 +1326,8 @@ export default function Feed({
           return (
             <section
               aria-label="Questions"
-              id={`e-${q.id}`}
+              id="deck"
+              data-q={q.id}
               className="scroll-mt-6 space-y-2.5"
             >
               {deck.length > 1 && (
@@ -1580,6 +1664,94 @@ export default function Feed({
         · Fan predictions. Not the official show, channel or vote.
       </p>
 
+      {joinAsk &&
+        q &&
+        ARMY_KINDS.has(q.kind) &&
+        (() => {
+          const opt = q.options.find((o) => o.id === joinAsk);
+          if (!opt || !featured) return null;
+          const current = mine[q.id]?.option_id;
+          const currentLabel =
+            current && current !== joinAsk
+              ? q.options.find((o) => o.id === current)?.label
+              : undefined;
+          return (
+            <div
+              className="fixed inset-0 z-40 flex items-end justify-center"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Join this army"
+            >
+              <button
+                aria-label="Close"
+                onClick={() => setJoinAsk(null)}
+                className="absolute inset-0 bg-black/60"
+              />
+              <div className="relative w-full max-w-[34rem] space-y-3 rounded-t-[28px] bg-[#fbf4ff] px-5 pb-6 pt-2.5 text-[#1c1042] motion-safe:animate-[sheetup_.25s_ease-out]">
+                <div className="mx-auto mb-1 h-1.5 w-10 rounded-full bg-black/15" />
+                <p className="text-[13px] font-bold text-[#6b5a99]">
+                  {currentLabel
+                    ? `Switching from ${currentLabel} Army`
+                    : "Join the fan army"}
+                </p>
+                <p className="font-display text-[1.75rem] font-extrabold leading-none tracking-[-0.03em]">
+                  {opt.label} Army
+                </p>
+                <p className="text-[15px] leading-snug">
+                  You&apos;re backing <strong>{opt.label}</strong> to win{" "}
+                  {featured.name}. From now on, every point you score on{" "}
+                  {featured.name} also goes to {opt.label} Army and pushes them
+                  up the army leaderboard.
+                  {currentLabel
+                    ? ` Your points move with you from ${currentLabel} Army.`
+                    : ""}
+                </p>
+                {!currentLabel && (
+                  <p className="rounded-2xl bg-marigold px-3.5 py-2.5 font-display text-[15px] font-extrabold">
+                    +25 points just for joining
+                  </p>
+                )}
+                <div className="flex gap-2.5">
+                  <button
+                    onClick={() => {
+                      setJoinAsk(null);
+                      track("join_cancel", { army: opt.label });
+                    }}
+                    className="min-h-[54px] flex-1 rounded-2xl border-2 border-[#1c1042] font-display text-[15px] font-extrabold"
+                  >
+                    Pick someone else
+                  </button>
+                  <button
+                    disabled={busy === q.id}
+                    onClick={async () => {
+                      track("join_confirm", { army: opt.label });
+                      const ok = await pick(q, opt.id);
+                      if (ok) {
+                        // Make sure the joining bonus lands before we leave the page.
+                        await supabase
+                          .rpc("claim_bonus", {
+                            p_kind: "army",
+                            p_ref: q.season_id,
+                          })
+                          .then(
+                            () => undefined,
+                            () => undefined,
+                          );
+                        setPickSheet(null);
+                        setJoinAsk(null);
+                        window.location.href = `/armies/${featured.slug}/${opt.id}?joined=1`;
+                      }
+                    }}
+                    className="min-h-[54px] flex-1 rounded-2xl bg-rani font-display text-[16px] font-extrabold text-white disabled:opacity-60"
+                  >
+                    Join {opt.label} Army
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
       {sheet && sheetEvent && (
         <div
           className="fixed inset-0 z-40 flex items-end justify-center"
@@ -1616,6 +1788,18 @@ export default function Feed({
               </span>
             </div>
             <p className="text-[15px] leading-snug">{sheet.body}</p>
+            {bonus.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {bonus.map((b) => (
+                  <span
+                    key={b}
+                    className="rounded-full bg-marigold px-3 py-1 font-display text-[13px] font-extrabold text-[#1c1042]"
+                  >
+                    {b}
+                  </span>
+                ))}
+              </div>
+            )}
             {ARMY_KINDS.has(sheetEvent.kind) && featured && (
               <Link
                 href={`/armies/${featured.slug}/${sheetPick?.option_id}`}

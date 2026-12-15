@@ -8,7 +8,10 @@ import { supabaseServer } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ season: string; army: string }> };
+type Props = {
+  params: Promise<{ season: string; army: string }>;
+  searchParams?: Promise<{ joined?: string }>;
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { season: slug, army } = await params;
@@ -24,8 +27,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function ArmyPage({ params }: Props) {
+export default async function ArmyPage({ params, searchParams }: Props) {
   const { season: slug, army } = await params;
+  const joined = (await searchParams)?.joined === "1";
   const supabase = await supabaseServer();
   const season = (await getLiveSeasons(supabase)).find((s) => s.slug === slug);
   if (!season) notFound();
@@ -51,6 +55,23 @@ export default async function ArmyPage({ params }: Props) {
       <Link href={`/armies/${season.slug}`} className="text-sm font-bold text-muted underline-offset-4 hover:underline">
         ‹ Army leaderboard
       </Link>
+
+      {joined && yours && (
+        <section className="rounded-[22px] bg-marigold px-4 py-3.5 text-violet">
+          <p className="font-display text-xl font-extrabold leading-tight">You&apos;re in {row.label} Army. +25 added.</p>
+          <p className="mt-0.5 text-sm font-bold">
+            {(() => {
+              const meRow = fans.find((f) => f.is_me);
+              return meRow
+                ? `You're #${meRow.rnk} of ${row.fans} fans. Every right call pushes you and the army up.`
+                : `Every point you score now also goes to ${row.label} Army.`;
+            })()}
+          </p>
+          <Link href={`/play/${season.slug}`} className="mt-2 inline-block rounded-full bg-violet px-4 py-2 text-sm font-extrabold text-ink">
+            Make your picks ›
+          </Link>
+        </section>
+      )}
 
       <section className="rounded-[22px] bg-gradient-to-br from-[#7b3ff2] to-rani p-4 text-white">
         <p className="text-xs font-extrabold opacity-90">{row.evicted ? `Out of ${season.name}` : `#${row.rank_now} in ${season.name}`}</p>
