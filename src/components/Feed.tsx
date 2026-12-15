@@ -1023,7 +1023,115 @@ export default function Feed({
           )}
         </div>
       )}
-      {featured && (newHere || fromAd) && (
+      {featured && (
+        <section
+          aria-label="Leaderboard and fan armies"
+          className="rounded-[20px] bg-violet-2 px-3.5 pb-2.5 pt-3"
+        >
+          <div className="flex items-center gap-2">
+            <div className="flex shrink-0 rounded-full bg-violet-3/70 p-0.5 text-[11px] font-extrabold">
+              {(
+                [
+                  ["players", "Players"],
+                  ["armies", "Armies"],
+                ] as const
+              ).map(([k, name]) => (
+                <button
+                  key={k}
+                  onClick={() => setTopView(k)}
+                  className={`rounded-full px-2.5 py-1 ${topView === k ? "bg-ink text-violet" : "text-muted"}`}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="mt-2 space-y-0.5">
+            {topView === "players" ? (
+              <>
+                {top3.map((r, i) => (
+                  <div
+                    key={r.user_id}
+                    className="flex items-center gap-2 py-0.5 text-[13px]"
+                  >
+                    <span
+                      className={`w-5 font-display font-extrabold ${["text-marigold", "text-[#cfc2e8]", "text-[#d9906a]"][i]}`}
+                    >
+                      {i + 1}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate font-semibold">
+                      {r.display_name}
+                      {r.is_guest && (
+                        <span className="ml-1 text-[10px] font-bold text-muted">
+                          guest
+                        </span>
+                      )}
+                    </span>
+                    <span className="font-display font-extrabold">
+                      {r.points}
+                    </span>
+                  </div>
+                ))}
+                {myIdx !== 0 && (
+                  <div className="flex items-center gap-2 rounded-lg bg-rani/15 px-1 py-0.5 text-[13px]">
+                    <span className="w-5 font-display font-extrabold text-[#ff7cc0]">
+                      {myIdx > 0 ? myIdx + 1 : "?"}
+                    </span>
+                    <span className="flex-1 font-semibold">You</span>
+                    <span className="font-display font-extrabold">
+                      {myBoardPts}
+                    </span>
+                  </div>
+                )}
+              </>
+            ) : armyRows.length ? (
+              armyRows
+                .map((a, i) => ({ a, i }))
+                .filter(({ a, i }) => i < 3 || a.id === myArmyId)
+                .map(({ a, i }) => (
+                  <div
+                    key={a.id}
+                    className={`flex items-center gap-2 py-0.5 text-[13px] ${myArmyId === a.id ? "text-[#ff7cc0]" : ""}`}
+                  >
+                    <span className="w-5 font-display font-extrabold text-muted">
+                      {i + 1}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate font-semibold">
+                      {a.label} Army
+                      {myArmyId === a.id && (
+                        <span
+                          aria-label="Your army"
+                          title="Your army"
+                          className="ml-1.5"
+                        >
+                          ★
+                        </span>
+                      )}
+                    </span>
+                    <span className="font-display font-extrabold">
+                      {armyByPts ? `${a.pts}` : ""}
+                    </span>
+                  </div>
+                ))
+            ) : (
+              <p className="py-1 text-xs text-muted">
+                Armies form when the winner pick opens.
+              </p>
+            )}
+          </div>
+          <Link
+            href={
+              topView === "players"
+                ? "/leaderboard"
+                : `/armies/${featured.slug}`
+            }
+            className="mt-1.5 inline-block text-[11px] font-extrabold text-marigold underline-offset-2 hover:underline"
+          >
+            {topView === "players" ? "Full leaderboard ›" : "All armies ›"}
+          </Link>
+        </section>
+      )}
+      {featured && (fromAd || (ready && newHere)) && (
         <section
           aria-label="How it works"
           className="-mt-1 rounded-[20px] bg-violet-2 p-3"
@@ -1084,7 +1192,12 @@ export default function Feed({
         </button>
       )}
 
-      {deck.length > 0 && q ? (
+      {!ready ? (
+        <div
+          aria-hidden
+          className="h-[430px] animate-pulse rounded-[22px] bg-violet-2/50"
+        />
+      ) : deck.length > 0 && q ? (
         (() => {
           const locked = isLocked(q);
           const myPick = mine[q.id];
@@ -1122,7 +1235,6 @@ export default function Feed({
               : locked
                 ? "Locked, result soon"
                 : `Locks ${lockWhen(q.lock_at, now)} · ${timeLeft(q.lock_at, now)}`;
-          const nextUp = deck.slice(qIdx + 1, qIdx + 4);
           return (
             <section
               aria-label="Questions"
@@ -1403,36 +1515,6 @@ export default function Feed({
                   ›
                 </button>
               </div>
-
-              {nextUp.length > 0 && (
-                <div className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none]">
-                  {nextUp.map((e, k) => {
-                    const c = e.title.indexOf(": ");
-                    const short =
-                      c > 0
-                        ? e.title
-                            .slice(c + 2)
-                            .replace(/^./, (x) => x.toUpperCase())
-                        : e.title;
-                    const label = k === 0 ? "Next" : k === 1 ? "Then" : "Later";
-                    return (
-                      <button
-                        key={e.id}
-                        onClick={() => goTo(qIdx + 1 + k)}
-                        className="max-w-[60%] shrink-0 rounded-2xl bg-violet-2 px-3 py-2 text-left"
-                      >
-                        <span className="block text-[11px] font-extrabold text-muted">
-                          {label}
-                          {mine[e.id] ? " · picked" : ""}
-                        </span>
-                        <span className="block truncate text-[13px] font-extrabold">
-                          {short}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
             </section>
           );
         })()
@@ -1443,158 +1525,41 @@ export default function Feed({
         </p>
       )}
 
-      {openDeck.length > 0 && results.length > 0 && (
-        <section aria-label="Results" className="space-y-1.5">
-          <h2 className="font-display text-lg font-extrabold">Results</h2>
-          {results.map((e) => {
-            const p = mine[e.id];
-            const right = !!p && e.winners.includes(p.option_id);
-            const answer = e.options
-              .filter((o) => e.winners.includes(o.id))
-              .map((o) => o.label)
-              .join(" and ");
-            return (
-              <div
-                key={e.id}
-                className="flex items-center gap-2.5 rounded-2xl bg-violet-2 px-3 py-2.5"
-              >
-                <span
-                  aria-hidden
-                  className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-extrabold ${
-                    !p
-                      ? "bg-violet-3 text-muted"
-                      : right
-                        ? "bg-[#1fbf6a] text-white"
-                        : "bg-violet-3 text-ink"
-                  }`}
+      {ready && openDeck.length > 0 && results.length > 0 && (
+        <section
+          aria-label="Results"
+          className="rounded-[20px] bg-violet-2 px-3.5 py-2.5"
+        >
+          <h2 className="text-[12px] font-extrabold text-muted">
+            Latest results
+          </h2>
+          <ul className="mt-1 divide-y divide-white/[0.06]">
+            {results.slice(0, 3).map((e) => {
+              const p = mine[e.id];
+              const right = !!p && e.winners.includes(p.option_id);
+              const answer = e.options
+                .filter((o) => e.winners.includes(o.id))
+                .map((o) => o.label)
+                .join(" and ");
+              return (
+                <li
+                  key={e.id}
+                  className="flex items-center gap-2 py-1.5 text-[12.5px]"
                 >
-                  {!p ? "·" : right ? "✓" : "✗"}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-extrabold">
+                  <span
+                    aria-hidden
+                    className={`w-4 shrink-0 text-center font-extrabold ${!p ? "text-muted" : right ? "text-[#4ade80]" : "text-muted"}`}
+                  >
+                    {!p ? "·" : right ? "✓" : "✗"}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate font-semibold">
                     {e.title}
                   </span>
-                  <span className="block text-[11.5px] font-semibold text-muted">
-                    Answer: {answer}
-                    {p
-                      ? right
-                        ? " · you called it"
-                        : " · +5 for playing"
-                      : ""}
-                  </span>
-                </span>
-              </div>
-            );
-          })}
-        </section>
-      )}
-
-      {featured && (
-        <section
-          aria-label="Leaderboard and fan armies"
-          className="rounded-[20px] bg-violet-2 px-3.5 pb-2.5 pt-3"
-        >
-          <div className="flex items-center gap-2">
-            <div className="flex shrink-0 rounded-full bg-violet-3/70 p-0.5 text-[11px] font-extrabold">
-              {(
-                [
-                  ["players", "Players"],
-                  ["armies", "Armies"],
-                ] as const
-              ).map(([k, name]) => (
-                <button
-                  key={k}
-                  onClick={() => setTopView(k)}
-                  className={`rounded-full px-2.5 py-1 ${topView === k ? "bg-ink text-violet" : "text-muted"}`}
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="mt-2 space-y-0.5">
-            {topView === "players" ? (
-              <>
-                {top3.map((r, i) => (
-                  <div
-                    key={r.user_id}
-                    className="flex items-center gap-2 py-0.5 text-[13px]"
-                  >
-                    <span
-                      className={`w-5 font-display font-extrabold ${["text-marigold", "text-[#cfc2e8]", "text-[#d9906a]"][i]}`}
-                    >
-                      {i + 1}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate font-semibold">
-                      {r.display_name}
-                      {r.is_guest && (
-                        <span className="ml-1 text-[10px] font-bold text-muted">
-                          guest
-                        </span>
-                      )}
-                    </span>
-                    <span className="font-display font-extrabold">
-                      {r.points}
-                    </span>
-                  </div>
-                ))}
-                {myIdx !== 0 && (
-                  <div className="flex items-center gap-2 rounded-lg bg-rani/15 px-1 py-0.5 text-[13px]">
-                    <span className="w-5 font-display font-extrabold text-[#ff7cc0]">
-                      {myIdx > 0 ? myIdx + 1 : "?"}
-                    </span>
-                    <span className="flex-1 font-semibold">You</span>
-                    <span className="font-display font-extrabold">
-                      {myBoardPts}
-                    </span>
-                  </div>
-                )}
-              </>
-            ) : armyRows.length ? (
-              armyRows
-                .map((a, i) => ({ a, i }))
-                .filter(({ a, i }) => i < 3 || a.id === myArmyId)
-                .map(({ a, i }) => (
-                  <div
-                    key={a.id}
-                    className={`flex items-center gap-2 py-0.5 text-[13px] ${myArmyId === a.id ? "text-[#ff7cc0]" : ""}`}
-                  >
-                    <span className="w-5 font-display font-extrabold text-muted">
-                      {i + 1}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate font-semibold">
-                      {a.label} Army
-                      {myArmyId === a.id && (
-                        <span
-                          aria-label="Your army"
-                          title="Your army"
-                          className="ml-1.5"
-                        >
-                          ★
-                        </span>
-                      )}
-                    </span>
-                    <span className="font-display font-extrabold">
-                      {armyByPts ? `${a.pts}` : ""}
-                    </span>
-                  </div>
-                ))
-            ) : (
-              <p className="py-1 text-xs text-muted">
-                Armies form when the winner pick opens.
-              </p>
-            )}
-          </div>
-          <Link
-            href={
-              topView === "players"
-                ? "/leaderboard"
-                : `/armies/${featured.slug}`
-            }
-            className="mt-1.5 inline-block text-[11px] font-extrabold text-marigold underline-offset-2 hover:underline"
-          >
-            {topView === "players" ? "Full leaderboard ›" : "All armies ›"}
-          </Link>
+                  <span className="shrink-0 font-extrabold">{answer}</span>
+                </li>
+              );
+            })}
+          </ul>
         </section>
       )}
 
@@ -1911,17 +1876,17 @@ export default function Feed({
           className="fixed inset-0 z-40 flex items-end justify-center bg-[#140a33]/80 p-4 sm:items-center"
         >
           <div
-            className={`w-full max-w-[30rem] space-y-5 rounded-[30px] p-6 ${
+            className={`w-full max-w-[30rem] space-y-3 rounded-[26px] p-5 ${
               revealAllWrong ? "bg-violet-3 text-ink" : "bg-rani text-white"
             }`}
           >
             <div className="flex items-start justify-between gap-3">
-              <p className="font-display text-[2.8rem] font-extrabold leading-[0.92] tracking-[-0.04em]">
+              <p className="font-display text-[2rem] font-extrabold leading-[0.95] tracking-[-0.03em]">
                 {revealAllRight
-                  ? "Sahi nikla."
+                  ? "You called it."
                   : revealAllWrong
-                    ? "Galat nikla."
-                    : "Results aa gaye."}
+                    ? "Missed this time."
+                    : "Results are in."}
               </p>
               <span
                 className={`stamp mt-1 shrink-0 rounded-lg border-[3px] px-2.5 py-0.5 font-display text-xl font-extrabold ${
@@ -1934,17 +1899,17 @@ export default function Feed({
               </span>
             </div>
 
-            <ul className="space-y-2">
+            <ul className="space-y-1.5">
               {reveal.map((r) => (
                 <li
                   key={r.pick_id}
-                  className="flex items-center gap-3 rounded-[16px] bg-black/15 px-4 py-3"
+                  className="flex items-center gap-3 rounded-[14px] bg-black/15 px-3 py-2"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold leading-snug opacity-85">
+                    <span className="block truncate text-[12px] font-semibold leading-snug opacity-85">
                       {r.event_title}
                     </span>
-                    <span className="block font-display text-lg font-bold">
+                    <span className="block font-display text-base font-bold">
                       {r.option_label}
                       {r.doubled && (
                         <span className="ml-2 text-sm text-marigold">x2</span>
@@ -1953,8 +1918,8 @@ export default function Feed({
                     {r.is_correct && revealShare[r.pick_id] !== undefined && (
                       <span className="block text-xs font-semibold opacity-85">
                         {revealShare[r.pick_id] <= 30
-                          ? `Sirf ${revealShare[r.pick_id]}% fans ne ye bola tha`
-                          : `${revealShare[r.pick_id]}% fans ne bhi ye bola tha`}
+                          ? `Only ${revealShare[r.pick_id]}% of fans said this`
+                          : `${revealShare[r.pick_id]}% of fans said this too`}
                       </span>
                     )}
                   </span>
@@ -1963,15 +1928,15 @@ export default function Feed({
                       ? `+${r.points ?? 0}`
                       : r.points && r.points < 0
                         ? r.points
-                        : "Galat"}
+                        : "+5"}
                   </span>
                 </li>
               ))}
             </ul>
 
             {rank.now && (
-              <p className="flex items-baseline gap-2 font-semibold">
-                <span className="font-display text-2xl font-extrabold">
+              <p className="flex items-baseline gap-2 text-sm font-semibold">
+                <span className="font-display text-xl font-extrabold">
                   #{rank.now}
                 </span>
                 <span>
@@ -1979,7 +1944,7 @@ export default function Feed({
                   {rank.before && rank.before > rank.now
                     ? `, up ${rank.before - rank.now} since last time`
                     : rank.before && rank.before < rank.now
-                      ? `, down ${rank.now - rank.before}. Agla pick sambhal ke.`
+                      ? `, down ${rank.now - rank.before}`
                       : ""}
                 </span>
                 <Link
@@ -1993,7 +1958,7 @@ export default function Feed({
             )}
 
             {stats && stats.streak > 0 && (
-              <p className="flex items-center gap-2 font-semibold">
+              <p className="flex items-center gap-2 text-sm font-semibold">
                 <span className="text-marigold">
                   <Flame />
                 </span>
@@ -2017,7 +1982,7 @@ export default function Feed({
                   <Link
                     href={`/armies/${featured.slug}/${mineA.id}`}
                     onClick={closeReveal}
-                    className="block rounded-[16px] bg-black/15 px-4 py-3 text-sm font-semibold leading-snug"
+                    className="block rounded-[14px] bg-black/15 px-3 py-2 text-[13px] font-semibold leading-snug"
                   >
                     Your {revealPoints} points also went to{" "}
                     <strong>{mineA.label} Army</strong>, now #{i + 1}.
@@ -2028,35 +1993,23 @@ export default function Feed({
                 );
               })()}
 
-            {signedIn && (
-              <a
-                href={BRAND.whatsappChannel}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => track("wa_channel", { from: "reveal" })}
-                className="block rounded-full bg-[#25D366] px-4 py-2.5 text-center text-sm font-bold text-[#0b2e17]"
-              >
-                Get every result on WhatsApp
-              </a>
-            )}
-
             {!signedIn ? (
               <SaveNudge
                 from="reveal"
                 dismissable={false}
                 title={
                   revealPoints > 0
-                    ? `Sahi nikla! Ye +${revealPoints} abhi kaccha hai.`
-                    : "Points save kar le."
+                    ? `+${revealPoints} at half points`
+                    : "Save your points"
                 }
-                body="Guest ho, toh half points. Browser clear hua toh sab gaya. Google se save kar toh points double, aur WhatsApp pe har result."
+                body="You played as a guest. Sign in with Google to double them and keep your picks safe."
               />
             ) : (
               bestReveal && (
                 <Link
                   href={`/p/${bestReveal.pick_id}`}
                   onClick={closeReveal}
-                  className="block rounded-full bg-white px-5 py-3.5 text-center font-display text-lg font-bold text-rani"
+                  className="block rounded-full bg-white px-5 py-3 text-center font-display text-base font-bold text-rani"
                 >
                   {t.revealProof}
                 </Link>
