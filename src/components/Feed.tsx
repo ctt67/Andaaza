@@ -856,7 +856,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                     {picks >= 20 && <span className="shrink-0 text-[11.5px] font-extrabold text-muted">{picks} picks</span>}
                   </div>
                   <h2 className="mt-2.5 font-display text-[1.45rem] font-extrabold leading-[1.08] tracking-[-0.02em]">{ask}</h2>
-                  <div className={`mt-3 grid gap-2 ${cols}`}>
+                  <div className={`mt-3 grid gap-2 ${cols} ${cols === "grid-cols-2" ? "[&>*:last-child:nth-child(odd)]:col-span-2" : ""}`}>
                     {[...q.options]
                       .map((opt, i) => ({ opt, i, out: isOut(q, opt.id) }))
                       .sort((a, b) => Number(a.out) - Number(b.out))
