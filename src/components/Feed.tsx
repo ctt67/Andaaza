@@ -301,6 +301,7 @@ export default function Feed({
   const [justPicked, setJustPicked] = useState<string | null>(null);
   const [tab, setTab] = useState<string>(seasons[0]?.id ?? "all"); // flagship season first
   const [topView, setTopView] = useState<"players" | "armies">("armies");
+  const [boardSave, setBoardSave] = useState(false);
   const [deckIdx, setDeckIdx] = useState(0);
   const [showAll, setShowAll] = useState(false);
   const [fromAd, setFromAd] = useState(false);
@@ -1234,27 +1235,47 @@ export default function Feed({
               </p>
             )}
           </div>
-          <Link
-            href={
-              topView === "players"
-                ? "/leaderboard"
-                : `/armies/${featured.slug}`
-            }
-            onClick={() =>
-              track("army_board_more", { guest: !signedIn, view: topView })
-            }
-            className={
-              topView === "armies" && !signedIn && armyRows.length > 3
-                ? "mt-2 block rounded-xl bg-marigold px-3 py-2 text-center text-[13px] font-extrabold text-violet"
-                : "mt-1.5 inline-block text-[11px] font-extrabold text-marigold underline-offset-2 hover:underline"
-            }
-          >
-            {topView === "players"
-              ? "Full leaderboard ›"
-              : !signedIn && armyRows.length > 3
-                ? "Where's your favourite? Save your spot to see ›"
-                : "All armies ›"}
-          </Link>
+          {topView === "armies" && !signedIn && armyRows.length > 3 ? (
+            boardSave ? (
+              <div className="mt-2">
+                <SaveNudge
+                  from="board_gate"
+                  gate
+                  title="Where's your favourite?"
+                  body="Save your spot to see every army, its points and where yours ranks. Takes 10 seconds, your picks stay."
+                  onDismiss={() => setBoardSave(false)}
+                />
+              </div>
+            ) : (
+              <button
+                onClick={() => {
+                  track("army_board_more", {
+                    guest: true,
+                    view: "armies",
+                    inline: true,
+                  });
+                  setBoardSave(true);
+                }}
+                className="mt-2 block w-full rounded-xl bg-marigold px-3 py-2 text-center text-[13px] font-extrabold text-violet"
+              >
+                Where&apos;s your favourite? Save your spot to see ›
+              </button>
+            )
+          ) : (
+            <Link
+              href={
+                topView === "players"
+                  ? "/leaderboard"
+                  : `/armies/${featured.slug}`
+              }
+              onClick={() =>
+                track("army_board_more", { guest: !signedIn, view: topView })
+              }
+              className="mt-1.5 inline-block text-[11px] font-extrabold text-marigold underline-offset-2 hover:underline"
+            >
+              {topView === "players" ? "Full leaderboard ›" : "All armies ›"}
+            </Link>
+          )}
         </section>
       )}
       {featured && (fromAd || (ready && newHere)) && (

@@ -120,10 +120,12 @@ export default function SaveNudge({
       {dismissable && (
         <button
           onClick={() => {
-            safe(
-              () => localStorage.setItem(OFF_KEY, String(Date.now())),
-              undefined,
-            );
+            // Closing a gate the player opened themselves doesn't silence the other asks.
+            if (!gate)
+              safe(
+                () => localStorage.setItem(OFF_KEY, String(Date.now())),
+                undefined,
+              );
             track("nudge_dismiss", { from });
             onDismiss?.();
           }}
