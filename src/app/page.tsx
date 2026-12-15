@@ -1,16 +1,15 @@
 import { langFor } from "@/lib/copy";
-import type React from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
-import HomeShows, { type HomeShow } from "@/components/HomeShows";
-import DleTeaser from "@/components/DleTeaser";
-import ComingNext from "@/components/ComingNext";
+import TrackedLink from "@/components/TrackedLink";
+import { getArmies } from "@/lib/armies";
+import { themeFor } from "@/lib/show-art";
 import { BRAND } from "@/lib/brand";
 import { getEvents, getLiveSeasons } from "@/lib/game";
 import { getCrowd, publicClient } from "@/lib/seo";
 import { isLocked, type GameEvent, type Season } from "@/lib/types";
 
-// The front door: what Andaaza is, then one card per live show. Picks happen on /play/<show>.
+// The front door: explain the game in one screen (pick, episode, points), put the next question
+// right there, then how scoring works, the fan armies and the show tiles. Picks happen on /play/<show>.
 export const revalidate = 60;
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -34,41 +33,102 @@ export async function generateMetadata(): Promise<Metadata> {
 type Card = {
   season: Season;
   open: GameEvent[];
-  nextLock?: string;
   finale?: string;
-  leader?: { label: string; n: number };
-  fans: number;
 };
+
+// Shows that aren't live yet, shown greyed out so visitors know more is coming.
+const UPCOMING = [
+  { name: "Splitsvilla", when: "January" },
+  { name: "Alliance S2", when: "14 Jan" },
+];
 
 function dayMonth(iso: string): string {
   return new Date(iso).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" });
 }
 
-const JOURNEY: { when: string; text: string; chip: React.ReactNode; hot?: boolean }[] = [
+function istDay(ms: number): string {
+  return new Date(ms).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+}
+
+// "LOCKS 9 PM TODAY", "LOCKS 8 PM TOMORROW", "LOCKS 8 PM SUN"
+function lockLabel(iso: string): string {
+  const d = new Date(iso);
+  const time = d
+    .toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true })
+    .replace(":00", "")
+    .replace(/\s?(am|pm)/i, (m) => ` ${m.trim().toUpperCase()}`);
+  const now = Date.now();
+  const day =
+    istDay(d.getTime()) === istDay(now)
+      ? "TODAY"
+      : istDay(d.getTime()) === istDay(now + 86_400_000)
+        ? "TOMORROW"
+        : d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short" }).toUpperCase();
+  return `LOCKS ${time} ${day}`;
+}
+
+// Same order the show page uses: soonest lock first, and a negative sort (-1..-99) pins a question
+// into the soonest group.
+function firstQuestion(open: GameEvent[]): GameEvent | undefined {
+  const qs = open.filter((e) => e.kind !== "poll");
+  if (!qs.length) return undefined;
+  const earliest = Math.min(...qs.map((e) => new Date(e.lock_at).getTime()));
+  const pinned = (e: GameEvent) => e.sort < 0 && e.sort > -100;
+  const t = (e: GameEvent) => (pinned(e) ? earliest : new Date(e.lock_at).getTime());
+  const s = (e: GameEvent) => (pinned(e) ? -e.sort : e.sort);
+  return [...qs].sort((a, b) => t(a) - t(b) || s(a) - s(b))[0];
+}
+
+function People({ n, color }: { n: number; color: string }) {
+  return (
+    <svg width="92" height="20" viewBox="0 0 92 20" aria-hidden className="shrink-0">
+      <g fill={color}>
+        {Array.from({ length: n }, (_, i) => (
+          <g key={i}>
+            <circle cx={6 + i * 15} cy="6" r="4" />
+            <path d={`M${i * 15} 19 a6 6 0 0 1 12 0Z`} />
+          </g>
+        ))}
+      </g>
+    </svg>
+  );
+}
+
+const FLOW = [
   {
-    when: "Before the episode",
-    text: "Lagao apna andaaza on who goes, who wins",
-    chip: <span className="shrink-0 rounded-[10px] bg-[#7b3ff2] px-2.5 py-1 text-xs font-extrabold text-white">Your pick ✓</span>,
-  },
-  {
-    when: "Lock time",
-    text: "Picks lock before the episode. No changing after leaks",
-    chip: <span className="shrink-0 rounded-[10px] bg-ink px-2.5 py-1 font-display text-[13px] font-extrabold text-violet">Locked</span>,
-  },
-  {
-    when: "Result night",
-    text: "Andaaza sahi nikla? Points for you",
-    hot: true,
-    chip: (
-      <span className="shrink-0 -rotate-6 rounded-[10px] border-[3px] border-marigold px-2.5 py-0.5 font-display text-lg font-extrabold text-marigold">
-        +100
-      </span>
+    title: "You pick",
+    sub: "before the episode",
+    icon: (
+      <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden>
+        <rect x="12" y="3" width="20" height="38" rx="5" fill="none" stroke="#fbf4ff" strokeWidth="2.5" />
+        <rect x="16" y="12" width="12" height="6" rx="2" fill="#e5007d" />
+        <rect x="16" y="21" width="12" height="6" rx="2" fill="#46318f" />
+        <circle cx="27" cy="16" r="6" fill="none" stroke="#ffb627" strokeWidth="2.5" />
+      </svg>
     ),
   },
   {
-    when: "Every week",
-    text: "Climb the leaderboard and push your favourite's army up",
-    chip: <span className="shrink-0 rounded-[10px] bg-marigold px-2.5 py-1 font-display text-[13px] font-extrabold text-violet">#6</span>,
+    title: "Episode airs",
+    sub: "your pick gets locked",
+    icon: (
+      <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden>
+        <rect x="4" y="8" width="36" height="24" rx="4" fill="none" stroke="#fbf4ff" strokeWidth="2.5" />
+        <path d="M18 15 L28 20 L18 25 Z" fill="#ffb627" />
+        <path d="M14 38 H30" stroke="#fbf4ff" strokeWidth="2.5" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
+    title: "You get points",
+    sub: "if you were right",
+    icon: (
+      <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden>
+        <path d="M13 6 H31 V16 A9 9 0 0 1 13 16 Z" fill="#ffb627" />
+        <path d="M13 9 H7 A6 6 0 0 0 13 18 M31 9 H37 A6 6 0 0 1 31 18" fill="none" stroke="#ffb627" strokeWidth="2.5" />
+        <rect x="19" y="25" width="6" height="8" fill="#ffb627" />
+        <rect x="13" y="33" width="18" height="5" rx="2" fill="#ffb627" />
+      </svg>
+    ),
   },
 ];
 
@@ -79,7 +139,7 @@ export default async function Home() {
   if (!seasons.length) {
     return (
       <div className="space-y-4 pt-6">
-        <h1 className="font-display text-[2.9rem] font-extrabold leading-[0.92] tracking-[-0.035em]">Agla game jaldi.</h1>
+        <h1 className="font-display text-[2.9rem] font-extrabold leading-[0.92] tracking-[-0.035em]">Next game soon.</h1>
         <p className="max-w-[34ch] leading-snug text-muted">No show is live right now. Picks open as soon as the next one starts.</p>
       </div>
     );
@@ -93,30 +153,15 @@ export default async function Home() {
 
   const cards: Card[] = seasons.map((season) => {
     const mine = events.filter((e) => e.season_id === season.id);
-    const open = mine.filter((e) => !isLocked(e)).sort((a, b) => a.lock_at.localeCompare(b.lock_at));
+    const open = mine.filter((e) => !isLocked(e));
     const winner = mine.find((e) => e.kind === "winner" && !isLocked(e));
-    const counts = winner ? (crowd[winner.id] ?? {}) : {};
-    const top = winner?.options
-      .map((o) => ({ label: o.label, n: counts[o.id] ?? 0 }))
-      .sort((a, b) => b.n - a.n)[0];
-    const fans = Math.max(0, ...mine.map((e) => Object.values(crowd[e.id] ?? {}).reduce((t, n) => t + n, 0)));
-    return {
-      season,
-      open,
-      nextLock: open[0]?.lock_at,
-      finale: winner?.lock_at,
-      leader: top && top.n > 0 ? top : undefined,
-      fans,
-    };
+    return { season, open, finale: winner?.lock_at };
   });
 
   const { data: sp } = await supabase.rpc("season_players_week");
   const playersBySeason = new Map(((sp ?? []) as { season_id: string; players: number }[]).map((r) => [r.season_id, Number(r.players)]));
   const now = Date.now();
   const DAY = 86_400_000;
-  const weekday = (iso: string) =>
-    new Date(iso).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short" });
-  const maxFans = Math.max(0, ...cards.map((c) => playersBySeason.get(c.season.id) ?? 0));
   // Busiest shows first; among small ones, Hindi shows (most of the traffic) before Telugu and Tamil.
   const busy = (id: string) => playersBySeason.get(id) ?? 0;
   cards.sort(
@@ -125,79 +170,158 @@ export default async function Home() {
       Number(langFor(b.season) === "hi") - Number(langFor(a.season) === "hi") ||
       busy(b.season.id) - busy(a.season.id),
   );
-  const shows: HomeShow[] = cards.map(({ season, open, nextLock, finale }) => {
-    const fans = playersBySeason.get(season.id) ?? 0;
-    const finaleSoon = !!finale && new Date(finale).getTime() - now < 8 * DAY;
-    const ribbon = finaleSoon ? "FINALE WEEK" : nextLock ? `NEW EP ${weekday(nextLock).toUpperCase()}` : "LIVE";
-    const meta: HomeShow["meta"] =
-      fans >= 20
-        ? { kind: "playing", n: fans }
-        : finale
-          ? { kind: "text", icon: "⏳", text: finaleSoon ? `Finale this ${weekday(finale)}` : `Finale ${dayMonth(finale)}` }
-          : nextLock
-            ? { kind: "text", icon: "🎬", text: `Next ep ${weekday(nextLock)}` }
-            : { kind: "text", icon: "🎬", text: "New picks soon" };
-    return {
-      slug: season.slug,
-      name: season.name,
-      ribbon,
-      hot: fans >= 20 && fans === maxFans,
-      meta,
-      eventIds: open.filter((e) => e.kind !== "poll").map((e) => e.id),
-    };
-  });
 
-  const { data: weekly } = await supabase.rpc("weekly_players");
-  const playing = typeof weekly === "number" ? weekly : 0;
+  const top = cards.find((c) => firstQuestion(c.open)) ?? cards[0]!;
+  const hero = firstQuestion(top.open);
+  const heroPlaying = hero ? Object.values(crowd[hero.id] ?? {}).reduce((t, n) => t + n, 0) : 0;
+  const showWord = /bigg boss/i.test(top.season.name) ? "Bigg Boss" : top.season.name;
+
+  const armies = (await getArmies(supabase, top.season.id))
+    .filter((r) => !r.evicted && r.fans > 0)
+    .sort((a, b) => a.rank_now - b.rank_now)
+    .slice(0, 3);
+
+  const tileMeta = (c: Card) => {
+    if (c.finale) return new Date(c.finale).getTime() - now < 8 * DAY ? "Finale week" : `Finale ${dayMonth(c.finale)}`;
+    return "Every episode";
+  };
 
   return (
-    <div className="space-y-4">
-      <header className="space-y-2 pt-0">
-        {playing >= 50 && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-marigold/15 px-2.5 py-1 text-xs font-extrabold text-marigold">
-            <span className="h-[7px] w-[7px] rounded-full bg-marigold" />
-            {playing} fans playing this week
-          </span>
-        )}
-        <h1 className="font-display text-[2.05rem] font-extrabold leading-[0.95] tracking-[-0.045em]">
-          Think you know the show better than everyone? Prove it.
+    <div className="pb-2">
+      <section aria-label="How Andaaza works" className="rounded-[26px] bg-[linear-gradient(160deg,#3a2290,#241552_70%)] px-4 pb-4 pt-5">
+        <h1 className="font-display text-[1.95rem] font-extrabold leading-[1.02] tracking-[-0.04em]">
+          Guess what happens on {showWord}. <span className="text-marigold">Right guess = points.</span>
         </h1>
-        <p className="max-w-[40ch] text-sm leading-snug text-muted">Episode se pehle bata kya hoga. Get it right and climb past other fans. Free, no money, no betting.</p>
-      </header>
 
-
-      <HomeShows shows={shows} />
-
-      <DleTeaser from="home" />
-
-      <ComingNext />
-
-      <section aria-label="How it works" className="rounded-[24px] bg-violet-2 px-3 pt-3">
-        <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
-          <h2 className="font-display text-[1.05rem] font-bold">How it works</h2>
-          <Link href="/how-to-play" className="text-xs font-bold text-marigold underline-offset-4 hover:underline">
-            How to play ›
-          </Link>
-        </div>
-        <ol className="grid grid-cols-2 gap-2 pb-3">
-          {JOURNEY.map((j, i) => (
-            <li key={j.when} className="flex flex-col gap-1.5 rounded-[16px] bg-violet-3/60 p-2.5">
-              <span className="flex items-center justify-between gap-2">
-                <span
-                  className={`grid h-6 w-6 shrink-0 place-items-center rounded-full font-display text-xs font-extrabold ${
-                    j.hot ? "bg-rani text-white" : "bg-ink text-violet"
-                  }`}
-                >
-                  {i + 1}
+        <ol className="mt-4 grid grid-cols-[1fr_12px_1fr_12px_1fr] items-stretch">
+          {FLOW.map((f, i) => (
+            <li key={f.title} className="contents">
+              {i > 0 && (
+                <span aria-hidden className="self-center text-center text-sm font-black text-marigold">
+                  ›
                 </span>
-                <span className="origin-right scale-[0.85]">{j.chip}</span>
+              )}
+              <span className="flex flex-col items-center rounded-2xl bg-[#1a0f3d] px-1 pb-2.5 pt-2.5 text-center">
+                {f.icon}
+                <span className="mt-1.5 font-display text-[13.5px] font-extrabold leading-[1.1]">{f.title}</span>
+                <span className="mt-0.5 text-[10.5px] font-bold leading-tight text-muted">{f.sub}</span>
               </span>
-              <span className="text-[10.5px] font-extrabold text-marigold">{j.when}</span>
-              <span className="text-[12.5px] font-bold leading-snug">{j.text}</span>
             </li>
           ))}
         </ol>
+
+        {hero && (
+          <div className="mt-4 rounded-2xl bg-[#1a0f3d] px-3 py-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="rounded-full bg-rani px-2.5 py-1 text-[11px] font-extrabold">{lockLabel(hero.lock_at)}</span>
+              {heroPlaying >= 20 && <span className="text-[11.5px] font-bold text-muted">{heroPlaying} playing</span>}
+            </div>
+            <p className="mt-2 font-display text-[19px] font-extrabold leading-[1.1] tracking-[-0.02em]">{hero.title}</p>
+          </div>
+        )}
+
+        <TrackedLink
+          href={`/play/${top.season.slug}`}
+          name="home_play"
+          props={{ show: top.season.slug, from: "hero" }}
+          className="mt-3 flex h-[54px] items-center justify-center rounded-2xl bg-rani font-display text-lg font-extrabold transition-transform active:scale-[0.98]"
+        >
+          Make your first pick
+        </TrackedLink>
+        <p className="mt-2 text-center text-xs font-bold text-muted">Free. No sign-up. No money.</p>
       </section>
+
+      <section aria-label="Points" className="mt-6">
+        <h2 className="font-display text-[21px] font-extrabold tracking-[-0.03em]">Fewer people pick it, more points</h2>
+        <ul className="mt-1">
+          <li className="mt-[7px] flex items-center gap-2.5 rounded-[14px] bg-violet-2 px-3 py-2.5">
+            <People n={6} color="#cfc2e8" />
+            <span className="flex-1 text-[13.5px] font-extrabold">Most people</span>
+            <span className="font-display text-xl font-extrabold text-muted">+50</span>
+          </li>
+          <li className="mt-[7px] flex items-center gap-2.5 rounded-[14px] bg-violet-2 px-3 py-2.5">
+            <People n={3} color="#ffb627" />
+            <span className="flex-1 text-[13.5px] font-extrabold">Some people</span>
+            <span className="font-display text-xl font-extrabold text-marigold">+75</span>
+          </li>
+          <li className="mt-[7px] flex items-center gap-2.5 rounded-[14px] bg-rani px-3 py-2.5">
+            <People n={1} color="#ffffff" />
+            <span className="flex-1 text-[13.5px] font-extrabold">Very few (dark horse)</span>
+            <span className="font-display text-xl font-extrabold">+100</span>
+          </li>
+        </ul>
+        <p className="mt-2 text-[13.5px] font-semibold text-muted">Wrong pick? You still get +5.</p>
+      </section>
+
+      {armies.length >= 2 && (
+        <section aria-label="Fan armies" className="mt-6">
+          <h2 className="font-display text-[21px] font-extrabold tracking-[-0.03em]">Join your fan army</h2>
+          <p className="mt-0.5 text-[13.5px] font-semibold leading-snug text-muted">
+            Pick your winner and you join their army. Your points help your army climb.
+          </p>
+          <div className="mt-2.5 flex gap-[7px]">
+            {armies.map((a, i) => (
+              <TrackedLink
+                key={a.option_id}
+                href={`/armies/${top.season.slug}/${a.option_id}`}
+                name="home_army"
+                props={{ army: a.label }}
+                className={`flex-1 rounded-[14px] px-1.5 py-2.5 text-center ${i === 0 ? "bg-marigold text-violet" : "bg-violet-2"}`}
+              >
+                <span aria-hidden className="block text-lg">{i === 0 ? "👑" : "🛡️"}</span>
+                <span className="block font-display text-[14px] font-extrabold leading-tight">{a.label} Army</span>
+                <span className={`block text-[11px] font-extrabold ${i === 0 ? "" : "text-muted"}`}>
+                  #{i + 1} · {a.fans} fans
+                </span>
+              </TrackedLink>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section aria-label="Shows" className="mt-6">
+        <h2 className="font-display text-[21px] font-extrabold tracking-[-0.03em]">Shows</h2>
+        <div className="mt-2.5 grid grid-cols-3 gap-[7px]">
+          {cards.map((c, i) => {
+            const t = themeFor(c.season.slug, i);
+            return (
+              <TrackedLink
+                key={c.season.id}
+                href={`/play/${c.season.slug}`}
+                name="home_play"
+                props={{ show: c.season.slug, from: "tile" }}
+                className="relative flex h-[74px] flex-col justify-end rounded-[14px] p-2.5 transition-transform active:scale-[0.97]"
+                style={{ background: `linear-gradient(160deg, ${t.a}, ${t.b})` }}
+              >
+                <span aria-hidden className="absolute left-2 top-2 h-2 w-2 rounded-full bg-[#2ee59d]" />
+                <span className="font-display text-[13px] font-extrabold leading-[1.05] [text-shadow:0_1px_3px_rgba(0,0,0,.35)]">
+                  {c.season.name}
+                </span>
+                <span className="mt-0.5 text-[10px] font-extrabold opacity-90">{tileMeta(c)}</span>
+              </TrackedLink>
+            );
+          })}
+          {UPCOMING.map((u) => (
+            <div key={u.name} className="flex h-[74px] flex-col justify-end rounded-[14px] bg-violet-2 p-2.5 opacity-60">
+              <span className="font-display text-[13px] font-extrabold leading-[1.05]">{u.name}</span>
+              <span className="mt-0.5 text-[10px] font-extrabold">{u.when}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <p className="mt-5 text-center text-xs font-extrabold text-muted">Free to play. No money, no betting.</p>
+      <div className="mt-2 flex justify-center gap-4 text-xs font-bold">
+        <TrackedLink href={BRAND.whatsappChannel} external name="wa_channel" props={{ from: "home_footer" }} className="text-marigold underline-offset-4 hover:underline">
+          WhatsApp channel
+        </TrackedLink>
+        <TrackedLink href={`https://instagram.com/${BRAND.instagram}`} external name="ig_follow" props={{ from: "home_footer" }} className="text-marigold underline-offset-4 hover:underline">
+          @{BRAND.instagram}
+        </TrackedLink>
+        <TrackedLink href="/how-to-play" name="home_howto" className="text-marigold underline-offset-4 hover:underline">
+          How to play
+        </TrackedLink>
+      </div>
     </div>
   );
 }
