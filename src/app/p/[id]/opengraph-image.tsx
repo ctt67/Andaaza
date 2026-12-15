@@ -43,9 +43,9 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const { id } = await params;
   const [r, display, body, bodyBold] = await Promise.all([
     getReceipt(id),
-    font("bricolage-800.woff"),
-    font("figtree-500.woff"),
-    font("figtree-700.woff"),
+    font("anek-800.woff"),
+    font("anek-500.woff"),
+    font("anek-700.woff"),
   ]);
   const label = r ? r.option_label : "Not found";
   const settled = r?.event_status === "settled";

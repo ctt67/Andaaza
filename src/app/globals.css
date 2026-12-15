@@ -23,8 +23,8 @@
   --color-muted: var(--muted);
   --color-rani: var(--rani);
   --color-marigold: var(--marigold);
-  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-anek), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-anek), ui-sans-serif, system-ui, sans-serif;
 }
 
 html {
@@ -34,7 +34,7 @@ html {
 body {
   background: var(--violet);
   color: var(--ink);
-  font-family: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-anek), ui-sans-serif, system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 

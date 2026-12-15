@@ -48,8 +48,8 @@ async function liveShow(): Promise<{ name: string; house: string[]; counts: numb
 // The preview shown when the home page link is shared.
 export default async function Image() {
   const [display, body, show] = await Promise.all([
-    font("bricolage-800.woff"),
-    font("figtree-700.woff"),
+    font("anek-800.woff"),
+    font("anek-700.woff"),
     liveShow(),
   ]);
   const headline = show?.name ?? "Tera andaaza kya hai?";

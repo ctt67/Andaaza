@@ -40,7 +40,7 @@ function fig(x: number, y: number, sc: number, h: Hair, fill = D, op = 1): strin
 }
 
 function q(x: number, y: number, size = 26): string {
-  return `<text x="${x}" y="${y}" text-anchor="middle" font-family="var(--font-bricolage), sans-serif" font-weight="800" font-size="${size}" fill="#ffd166" stroke="#2a0a3d" stroke-width="2.5">?</text>`;
+  return `<text x="${x}" y="${y}" text-anchor="middle" font-family="var(--font-anek), sans-serif" font-weight="800" font-size="${size}" fill="#ffd166" stroke="#2a0a3d" stroke-width="2.5">?</text>`;
 }
 
 function walker(x: number, y: number): string {
@@ -58,9 +58,9 @@ ${fig(30, 92, 0.62, "bun")}${fig(58, 96, 0.7, "long")}${fig(84, 100, 0.62, "cap"
     case "podium":
       return `<polygon points="58,0 98,0 120,150 36,150" fill="${sp}"/>
 <rect x="8" y="112" width="44" height="38" fill="${D2}"/><rect x="56" y="96" width="44" height="54" fill="${D}"/><rect x="104" y="120" width="44" height="30" fill="${D2}"/>
-<text x="30" y="137" text-anchor="middle" font-family="var(--font-bricolage), sans-serif" font-weight="800" font-size="16" fill="#fff" opacity=".5">2</text>
-<text x="78" y="128" text-anchor="middle" font-family="var(--font-bricolage), sans-serif" font-weight="800" font-size="20" fill="#ffd166">1</text>
-<text x="126" y="142" text-anchor="middle" font-family="var(--font-bricolage), sans-serif" font-weight="800" font-size="14" fill="#fff" opacity=".5">3</text>
+<text x="30" y="137" text-anchor="middle" font-family="var(--font-anek), sans-serif" font-weight="800" font-size="16" fill="#fff" opacity=".5">2</text>
+<text x="78" y="128" text-anchor="middle" font-family="var(--font-anek), sans-serif" font-weight="800" font-size="20" fill="#ffd166">1</text>
+<text x="126" y="142" text-anchor="middle" font-family="var(--font-anek), sans-serif" font-weight="800" font-size="14" fill="#fff" opacity=".5">3</text>
 ${fig(30, 70, 0.58, "pony")}${fig(126, 80, 0.55, "spiky")}
 <g transform="translate(78,58)" fill="${D}"><path d="M-17,-26 h34 v10 a17,19 0 0 1 -34,0 z"/><path d="M-17,-22 h-8 a8,10 0 0 0 10,13" fill="none" stroke="${D}" stroke-width="4"/><path d="M17,-22 h8 a8,10 0 0 1 -10,13" fill="none" stroke="${D}" stroke-width="4"/><rect x="-4" y="1" width="8" height="12"/><rect x="-14" y="12" width="28" height="8" rx="2"/></g>
 ${q(78, 52, 24)}

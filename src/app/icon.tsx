@@ -9,7 +9,7 @@ export const contentType = "image/png";
 export default async function Icon() {
   let display: Buffer | null = null;
   try {
-    display = await readFile(join(process.cwd(), "assets/fonts", "bricolage-800.woff"));
+    display = await readFile(join(process.cwd(), "assets/fonts", "anek-800.woff"));
   } catch {
     display = null;
   }

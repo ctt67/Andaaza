@@ -11,17 +11,10 @@ import "./globals.css";
 import { BRAND } from "@/lib/brand";
 import { siteUrl } from "@/lib/env";
 
-const bricolage = localFont({
-  src: "../fonts/bricolage.woff2",
-  variable: "--font-bricolage",
-  weight: "200 800",
-  display: "swap",
-});
-
-const figtree = localFont({
-  src: "../fonts/figtree.woff2",
-  variable: "--font-figtree",
-  weight: "300 900",
+const anek = localFont({
+  src: "../fonts/anek.woff2",
+  variable: "--font-anek",
+  weight: "100 800",
   display: "swap",
 });
 
@@ -37,7 +30,7 @@ export const viewport: Viewport = { themeColor: "#241552" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${bricolage.variable} ${figtree.variable}`}>
+    <html lang="en" className={anek.variable}>
       <body className="min-h-dvh antialiased">
         {/* Tells Google the site name to show above results, instead of the bare domain. */}
         <script
