@@ -54,3 +54,15 @@ export async function getMyArmy(supabase: SupabaseClient, seasonId: string, user
 }
 
 export const ARMY_COLORS = ["#e5007d", "#7b3ff2", "#0d8a79", "#d9650a", "#2563eb", "#be185d", "#0e7490", "#9333ea"];
+
+// The armies a guest can see: the season's top 3 still in the show. Every page uses this one list,
+// so the homepage tiles, the army leaderboard and the army pages agree on what is unlocked.
+export function guestVisibleIds(rows: ArmyRow[]): Set<string> {
+  return new Set(
+    rows
+      .filter((r) => !r.evicted)
+      .sort((a, b) => a.rank_now - b.rank_now)
+      .slice(0, 3)
+      .map((r) => r.option_id),
+  );
+}

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLiveSeasons } from "@/lib/game";
-import { getArmies, getMyArmy } from "@/lib/armies";
+import { getArmies, getMyArmy, guestVisibleIds } from "@/lib/armies";
 import { supabaseServer } from "@/lib/supabase/server";
 import SaveNudge from "@/components/SaveNudge";
 
@@ -46,11 +46,19 @@ export default async function ArmiesPage({ params, searchParams }: Props) {
 
   const live = rowsRaw.filter((r) => !r.evicted);
   const out = rowsRaw.filter((r) => r.evicted);
-  const rows = week
+  const sorted = week
     ? [...live].sort(
         (a, b) => b.week_points - a.week_points || a.rank_now - b.rank_now,
       )
     : live;
+  // Guests: the season top 3 first (in this tab's order), then the rest locked.
+  const visible = guestVisibleIds(rowsRaw);
+  const rows = guest
+    ? [
+        ...sorted.filter((r) => visible.has(r.option_id)),
+        ...sorted.filter((r) => !visible.has(r.option_id)),
+      ]
+    : sorted;
   const value = (r: (typeof rows)[number]) => (week ? r.week_points : r.points);
   const top = rows[0];
   const second = rows[1];
@@ -60,7 +68,7 @@ export default async function ArmiesPage({ params, searchParams }: Props) {
       (a, b) => b.rank_before - b.rank_now - (a.rank_before - a.rank_now),
     )[0];
   const line =
-    guest && climber && rows.indexOf(climber) >= SHOWN
+    guest && climber && !visible.has(climber.option_id)
       ? top && value(top) > 0
         ? `${top.label} Army is on top right now. Is your favourite close behind?`
         : "No army has scored yet. Your next correct pick could put yours on top."
@@ -107,6 +115,7 @@ export default async function ArmiesPage({ params, searchParams }: Props) {
         {rows.map((r, i) => {
           const moved = r.rank_before - r.rank_now;
           const yours = mine === r.option_id;
+          const place = sorted.indexOf(r) + 1;
           if (guest && i >= SHOWN) {
             return (
               <li key={r.option_id}>
@@ -153,7 +162,7 @@ export default async function ArmiesPage({ params, searchParams }: Props) {
                 }`}
               >
                 <span className="w-6 font-display text-base font-extrabold text-muted">
-                  {i + 1}
+                  {place}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-display text-[1.05rem] font-extrabold">

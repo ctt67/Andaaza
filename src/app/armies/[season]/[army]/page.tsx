@@ -2,7 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLiveSeasons } from "@/lib/game";
-import { getArmies, getArmyFans, getMyArmy } from "@/lib/armies";
+import {
+  getArmies,
+  getArmyFans,
+  getMyArmy,
+  guestVisibleIds,
+} from "@/lib/armies";
 import { siteUrl } from "@/lib/env";
 import { supabaseServer } from "@/lib/supabase/server";
 import SaveNudge from "@/components/SaveNudge";
@@ -49,13 +54,10 @@ export default async function ArmyPage({ params, searchParams }: Props) {
   const yours = mine === army;
 
   const live = rows.filter((r) => !r.evicted);
-  // Guests see the top 3 armies (this week or overall). Others, and their own rank, unlock with a saved account.
+  // Guests see the season top 3 armies. Others, and their own rank, unlock with a saved account.
   const guest = !auth.user || !!auth.user.is_anonymous;
-  const weekTop = [...live]
-    .sort((a, b) => b.week_points - a.week_points || a.rank_now - b.rank_now)
-    .slice(0, 3);
   const locked =
-    guest && !row.evicted && live.indexOf(row) >= 3 && !weekTop.includes(row);
+    guest && !row.evicted && !guestVisibleIds(rows).has(row.option_id);
   const above = row.evicted ? undefined : live[live.indexOf(row) - 1];
   const gap = above ? Math.max(0, above.points - row.points) + 1 : 0;
   const share = `${row.label} Army needs you. Andaaza pe join kar: ${siteUrl()}/play/${season.slug}?s=wa`;
