@@ -186,6 +186,16 @@ export default async function Home() {
   return (
     <div className="pb-2">
       <section aria-label="How Andaaza works" className="rounded-[26px] bg-[linear-gradient(160deg,#3a2290,#241552_70%)] px-4 pb-4 pt-5">
+        {playing >= 50 && (
+          <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-[#1a0f3d] py-1.5 pl-2.5 pr-3.5">
+            <span aria-hidden className="relative flex h-2.5 w-2.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#2ee59d] opacity-60 motion-reduce:animate-none" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#2ee59d]" />
+            </span>
+            <span className="font-display text-[15px] font-extrabold text-marigold">{playing.toLocaleString("en-IN")}</span>
+            <span className="text-[13px] font-bold">fans playing this week</span>
+          </p>
+        )}
         <h1 className="font-display text-[1.95rem] font-extrabold leading-[1.02] tracking-[-0.04em]">
           Guess what happens on {showWord}. <span className="text-marigold">Right guess = points.</span>
         </h1>
@@ -211,7 +221,6 @@ export default async function Home() {
           <div className="mt-4 rounded-2xl bg-[#1a0f3d] px-3 py-3">
             <div className="flex items-center justify-between gap-2">
               <span className="rounded-full bg-rani px-2.5 py-1 text-[11px] font-extrabold">{lockLabel(hero.lock_at)}</span>
-              {playing >= 50 && <span className="text-[11.5px] font-bold text-muted">{playing} playing this week</span>}
             </div>
             <p className="mt-2 font-display text-[19px] font-extrabold leading-[1.1] tracking-[-0.02em]">{hero.title}</p>
           </div>
