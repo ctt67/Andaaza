@@ -263,7 +263,7 @@ export default async function Home() {
                 href={`/armies/${top.season.slug}/${a.option_id}`}
                 name="home_army"
                 props={{ army: a.label }}
-                className={`flex-1 rounded-[14px] px-1.5 py-2.5 text-center ${i === 0 ? "bg-marigold text-violet" : "bg-violet-2"}`}
+                className={`flex-1 rounded-[14px] px-1.5 py-2.5 text-center no-underline ${i === 0 ? "bg-marigold text-violet" : "bg-violet-2"}`}
               >
                 <span aria-hidden className="block text-lg">{i === 0 ? "👑" : "🛡️"}</span>
                 <span className="block font-display text-[14px] font-extrabold leading-tight">{a.label} Army</span>
@@ -307,18 +307,6 @@ export default async function Home() {
         </div>
       </section>
 
-      <p className="mt-5 text-center text-xs font-extrabold text-muted">Free to play. No money, no betting.</p>
-      <div className="mt-2 flex justify-center gap-4 text-xs font-bold">
-        <TrackedLink href={BRAND.whatsappChannel} external name="wa_channel" props={{ from: "home_footer" }} className="text-marigold underline-offset-4 hover:underline">
-          WhatsApp channel
-        </TrackedLink>
-        <TrackedLink href={`https://instagram.com/${BRAND.instagram}`} external name="ig_follow" props={{ from: "home_footer" }} className="text-marigold underline-offset-4 hover:underline">
-          @{BRAND.instagram}
-        </TrackedLink>
-        <TrackedLink href="/how-to-play" name="home_howto" className="text-marigold underline-offset-4 hover:underline">
-          How to play
-        </TrackedLink>
-      </div>
     </div>
   );
 }
