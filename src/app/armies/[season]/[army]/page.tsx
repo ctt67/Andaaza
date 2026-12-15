@@ -136,7 +136,7 @@ export default async function ArmyPage({ params, searchParams }: Props) {
         >
           Recruit for {row.label}
         </a>
-        <Link href={`/play/${season.slug}`} className="rounded-2xl bg-ink py-3 text-center text-sm font-extrabold text-violet">
+        <Link href={yours ? `/play/${season.slug}` : `/play/${season.slug}?join=${row.option_id}`} className="rounded-2xl bg-ink py-3 text-center text-sm font-extrabold text-violet">
           {yours ? "Make a pick" : `Join ${row.label} Army`}
         </Link>
       </div>
