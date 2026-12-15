@@ -79,20 +79,6 @@ function firstQuestion(open: GameEvent[]): GameEvent | undefined {
   return [...qs].sort((a, b) => t(a) - t(b) || s(a) - s(b))[0];
 }
 
-function People({ n, color }: { n: number; color: string }) {
-  return (
-    <svg width="92" height="20" viewBox="0 0 92 20" aria-hidden className="shrink-0">
-      <g fill={color}>
-        {Array.from({ length: n }, (_, i) => (
-          <g key={i}>
-            <circle cx={6 + i * 15} cy="6" r="4" />
-            <path d={`M${i * 15} 19 a6 6 0 0 1 12 0Z`} />
-          </g>
-        ))}
-      </g>
-    </svg>
-  );
-}
 
 const FLOW = [
   {
@@ -216,6 +202,14 @@ export default async function Home() {
             </li>
           ))}
         </ol>
+        <TrackedLink
+          href="/how-to-play"
+          name="home_howto"
+          props={{ from: "flow" }}
+          className="mt-2 block text-right text-[12.5px] font-extrabold text-marigold underline-offset-4 hover:underline"
+        >
+          How to play ›
+        </TrackedLink>
 
         {hero && (
           <div className="mt-4 rounded-2xl bg-[#1a0f3d] px-3 py-3">
@@ -237,27 +231,6 @@ export default async function Home() {
         <p className="mt-2 text-center text-xs font-bold text-muted">Free. No sign-up. No money.</p>
       </section>
 
-      <section aria-label="Points" className="mt-6">
-        <h2 className="font-display text-[21px] font-extrabold tracking-[-0.03em]">Fewer people pick it, more points</h2>
-        <ul className="mt-1">
-          <li className="mt-[7px] flex items-center gap-2.5 rounded-[14px] bg-violet-2 px-3 py-2.5">
-            <People n={6} color="#cfc2e8" />
-            <span className="flex-1 text-[13.5px] font-extrabold">Most people</span>
-            <span className="font-display text-xl font-extrabold text-muted">+50</span>
-          </li>
-          <li className="mt-[7px] flex items-center gap-2.5 rounded-[14px] bg-violet-2 px-3 py-2.5">
-            <People n={3} color="#ffb627" />
-            <span className="flex-1 text-[13.5px] font-extrabold">Some people</span>
-            <span className="font-display text-xl font-extrabold text-marigold">+75</span>
-          </li>
-          <li className="mt-[7px] flex items-center gap-2.5 rounded-[14px] bg-rani px-3 py-2.5">
-            <People n={1} color="#ffffff" />
-            <span className="flex-1 text-[13.5px] font-extrabold">Very few (dark horse)</span>
-            <span className="font-display text-xl font-extrabold">+100</span>
-          </li>
-        </ul>
-        <p className="mt-2 text-[13.5px] font-semibold text-muted">Wrong pick? You still get +5.</p>
-      </section>
 
       {armies.length >= 2 && (
         <section aria-label="Fan armies" className="mt-6">
