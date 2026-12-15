@@ -260,6 +260,11 @@ export default function Feed({
   const supabase = supabaseBrowser();
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
+  // Never leave the questions hidden if loading picks stalls.
+  useEffect(() => {
+    const t = setTimeout(() => setReady(true), 4000);
+    return () => clearTimeout(t);
+  }, []);
   const [mine, setMine] = useState<Record<string, MyPick>>({});
   const [crowd, setCrowd] = useState<CrowdMap>(initialCrowd ?? {});
   const [theirs, setTheirs] = useState<Record<string, string>>({});
