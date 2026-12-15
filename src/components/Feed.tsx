@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { User } from "@supabase/supabase-js";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -69,6 +69,19 @@ function timeLeft(iso: string, now: number): string {
   return `${Math.max(1, mins)}m`;
 }
 
+// "9 PM tonight", "8 PM tomorrow", "8 PM Sun" in IST.
+function lockWhen(iso: string, now: number): string {
+  const d = new Date(iso);
+  const time = d
+    .toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true })
+    .replace(":00", "")
+    .replace(/\s?(am|pm)/i, (m) => ` ${m.trim().toUpperCase()}`);
+  const day = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  if (day(d.getTime()) === day(now)) return `${time} tonight`.replace("AM tonight", "AM today");
+  if (day(d.getTime()) === day(now + 86_400_000)) return `${time} tomorrow`;
+  return `${time} ${d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short" })}`;
+}
+
 // Whole-number percentages that always add up to 100 (largest remainder), so 12.5/87.5 shows 13/87.
 function wholeShares(counts: number[]): number[] {
   const total = counts.reduce((a, b) => a + b, 0);
@@ -105,8 +118,6 @@ function bandFor(s: Season | undefined, seasons: Season[]): string {
   return BANDS[i % BANDS.length]!;
 }
 
-type QTab = "daily" | "week" | "season";
-const SEASON_KINDS = new Set(["winner", "runner_up", "finale_first_out", "camp_winner", "gang_winner"]);
 const EXIT_KINDS = new Set(["eviction", "finale_first_out"]);
 const ARMY_KINDS = new Set(["winner", "gang_winner"]);
 const TIER_LABEL: Record<string, { support: string; exit: string; other: string }> = {
@@ -201,9 +212,9 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   const [changed, setChanged] = useState<string | null>(null);
   const [justPicked, setJustPicked] = useState<string | null>(null);
   const [tab, setTab] = useState<string>(seasons[0]?.id ?? "all"); // flagship season first
-  const [qTab, setQTab] = useState<QTab | null>(null);
   const [topView, setTopView] = useState<"players" | "armies">("players");
-  const [qIndex, setQIndex] = useState<Record<QTab, number>>({ daily: 0, week: 0, season: 0 });
+  const [deckIdx, setDeckIdx] = useState(0);
+  const touchX = useRef<number | null>(null);
   const [pickSheet, setPickSheet] = useState<string | null>(null);
   const [refBonus, setRefBonus] = useState(false);
   const [switchedFrom, setSwitchedFrom] = useState<Record<string, string>>({});
@@ -532,11 +543,6 @@ export default function Feed({ events, seasons, displayName, challenger, initial
   );
   const isOut = (e: GameEvent, optId: string) =>
     e.status !== "settled" && evicted.has(norm(e.options.find((o) => o.id === optId)?.label ?? ""));
-  const tabOf = (e: GameEvent): QTab =>
-    SEASON_KINDS.has(e.kind) ||
-    (finaleLock && new Date(e.lock_at).getTime() >= new Date(finaleLock).getTime() - 36 * 3600 * 1000)
-      ? "season"
-      : "week";
   // A negative sort (-1 to -99) pins an open question into the soonest-locking group, placed by |sort|.
   const sortQ = (list: GameEvent[]) => {
     const earliest = Math.min(...list.filter((e) => order(e) === 0).map((e) => new Date(e.lock_at).getTime()));
@@ -551,20 +557,15 @@ export default function Feed({ events, seasons, displayName, challenger, initial
       return order(a) === 0 ? ta - tb || sOf(a) - sOf(b) : tb - ta;
     });
   };
-  const qLists: Record<QTab, GameEvent[]> = {
-    daily: sortQ(showPolls),
-    week: sortQ(showEvents.filter((e) => tabOf(e) === "week")),
-    season: sortQ(showEvents.filter((e) => tabOf(e) === "season")),
-  };
   const needsPick = (e: GameEvent) => !isLocked(e) && (!mine[e.id] || isOut(e, mine[e.id].option_id));
-  const unpickedIn = (k: QTab) => qLists[k].filter(needsPick).length;
-  const autoTab: QTab =
-    (["week", "season", "daily"] as QTab[]).find((k) => unpickedIn(k) > 0) ??
-    (qLists.week.length ? "week" : qLists.season.length ? "season" : "daily");
-  const activeTab: QTab = qTab ?? autoTab;
-  const qList = qLists[activeTab];
-  const qIdx = Math.min(qIndex[activeTab] ?? 0, Math.max(0, qList.length - 1));
-  const q = qList[qIdx];
+  // One queue: every open question (polls included) in lock order. With nothing open, the latest results.
+  const allQs = [...showEvents, ...showPolls];
+  const openDeck = sortQ(allQs.filter((e) => !isLocked(e)));
+  const pastDeck = sortQ(allQs.filter((e) => isLocked(e)));
+  const deck = openDeck.length ? openDeck : pastDeck;
+  const qIdx = Math.min(deckIdx, Math.max(0, deck.length - 1));
+  const q = deck[qIdx];
+  const results = pastDeck.filter((e) => e.status === "settled" && !pollIds.has(e.id)).slice(0, 4);
 
   // Fan armies: signed-in fans' current "who wins" pick.
   const armyEvent =
@@ -599,19 +600,16 @@ export default function Feed({ events, seasons, displayName, challenger, initial
         ? `${myIdx} ${myIdx === 1 ? "fan is" : "fans are"} ahead of you. Catch them.`
         : "These fans call it better than you. Prove them wrong.";
 
-  function goTo(tabKey: QTab, i: number) {
-    setQTab(tabKey);
-    setQIndex((m) => ({ ...m, [tabKey]: i }));
+  function goTo(i: number) {
+    setDeckIdx(Math.max(0, Math.min(deck.length - 1, i)));
   }
   function goNext() {
     setPickSheet(null);
-    const after = qList.findIndex((e, i) => i > qIdx && needsPick(e));
-    if (after >= 0) return goTo(activeTab, after);
-    for (const k of ["week", "season", "daily"] as QTab[]) {
-      const i = qLists[k].findIndex(needsPick);
-      if (i >= 0) return goTo(k, i);
-    }
-    if (qIdx < qList.length - 1) goTo(activeTab, qIdx + 1);
+    const after = deck.findIndex((e, i) => i > qIdx && needsPick(e));
+    if (after >= 0) return goTo(after);
+    const any = deck.findIndex(needsPick);
+    if (any >= 0) return goTo(any);
+    if (qIdx < deck.length - 1) goTo(qIdx + 1);
   }
 
   const sheetEvent = pickSheet ? events.find((e) => e.id === pickSheet) : undefined;
@@ -690,8 +688,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
 
   useEffect(() => {
     if (!ready || startedAt) return;
-    const first = (k: QTab) => Math.max(0, qLists[k].findIndex(needsPick));
-    setQIndex({ daily: first("daily"), week: first("week"), season: first("season") });
+    setDeckIdx(Math.max(0, deck.findIndex(needsPick)));
     setStartedAt(true);
     // Only once, when the player's picks have loaded.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -714,7 +711,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
               aria-selected={featured?.id === ss.id}
               onClick={() => {
                 setTab(ss.id);
-                setQTab(null);
+                setDeckIdx(0);
               }}
               className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold ${
                 featured?.id === ss.id ? "bg-ink text-violet" : "bg-violet-2 text-ink hover:bg-violet-3"
@@ -737,19 +734,40 @@ export default function Feed({ events, seasons, displayName, challenger, initial
         </div>
       )}
       {featured && !showEvents.some((e) => mine[e.id]) && (
-        <p className="-mt-1 text-sm leading-snug text-muted">
-          {hi
-            ? "Episode se pehle pick kar. Sahi nikla toh points, galat bhi hua toh +5. Free hai."
-            : "Pick before the episode. Get it right for points, and +5 just for playing. It's free."}
-        </p>
+        <section aria-label="How it works" className="-mt-1 rounded-[20px] bg-violet-2 p-3.5">
+          <p className="font-display text-[1.4rem] font-extrabold leading-[1.05] tracking-[-0.02em]">
+            Guess what happens on {/bigg boss/i.test(featured.name) ? "Bigg Boss" : featured.name}.{" "}
+            <span className="text-marigold">Right guess = points.</span>
+          </p>
+          <ol className="mt-2.5 grid grid-cols-3 gap-1.5">
+            {[
+              ["Pick", "before the episode"],
+              ["Episode airs", "picks lock"],
+              ["Right?", "you get points"],
+            ].map(([a, b], i) => (
+              <li key={a} className="flex items-center gap-1.5 rounded-xl bg-[#1a0f3d] px-2 py-2">
+                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-marigold font-display text-[11px] font-extrabold text-violet">
+                  {i + 1}
+                </span>
+                <span className="text-[11px] font-extrabold leading-[1.15]">
+                  {a}
+                  <span className="block font-semibold text-muted">{b}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-2.5 text-[12.5px] font-semibold leading-snug text-muted">
+            🛡️ Your winner pick puts you in their <strong className="text-ink">fan army</strong>. Your points help it climb.{" "}
+            <strong className="text-ink">Fewer fans pick it, more points.</strong> Free, no sign-up.
+          </p>
+        </section>
       )}
 
       {myArmyOutLabel && armyEvent && (
         <button
           onClick={() => {
-            const k = tabOf(armyEvent);
-            const i = qLists[k].findIndex((e) => e.id === armyEvent.id);
-            if (i >= 0) goTo(k, i);
+            const i = deck.findIndex((e) => e.id === armyEvent.id);
+            if (i >= 0) goTo(i);
             track("army_out_banner", { name: myArmyOutLabel });
           }}
           className="block w-full rounded-[18px] bg-rani px-4 py-3 text-left text-white"
@@ -757,6 +775,276 @@ export default function Feed({ events, seasons, displayName, challenger, initial
           <span className="block font-display text-lg font-extrabold leading-tight">{myArmyOutLabel} is out.</span>
           <span className="text-sm font-semibold opacity-90">Pick a new army to keep scoring for someone. Your points come with you.</span>
         </button>
+      )}
+
+      {deck.length > 0 && q ? (
+        (() => {
+          const locked = isLocked(q);
+          const myPick = mine[q.id];
+          const settled = q.status === "settled";
+          const isPoll = pollIds.has(q.id);
+          const yesNo = isYesNo(q);
+          const counts = crowd[q.id] ?? {};
+          const split = wholeShares(q.options.map((o) => counts[o.id] ?? 0));
+          const showPct = (isPoll && !!myPick) || settled;
+          const picks = Object.values(counts).reduce((a, n) => a + n, 0);
+          const cut = q.title.indexOf(": ");
+          const head = cut > 0 ? q.title.slice(0, cut) : isPoll ? "Poll, no points" : ARMY_KINDS.has(q.kind) ? "Your fan army pick" : "";
+          const ask = cut > 0 ? q.title.slice(cut + 2).replace(/^./, (c) => c.toUpperCase()) : q.title;
+          const cols = yesNo || q.options.length === 2 || q.options.length === 4 || q.options.some((o) => o.label.length > 13) ? "grid-cols-2" : "grid-cols-3";
+          const status = settled
+            ? "Result is in"
+            : q.status === "void"
+              ? "Cancelled, no points"
+              : locked
+                ? "Locked, result soon"
+                : `Locks ${lockWhen(q.lock_at, now)} · ${timeLeft(q.lock_at, now)}`;
+          const nextUp = deck.slice(qIdx + 1, qIdx + 4);
+          return (
+            <section aria-label="Questions" id={`e-${q.id}`} className="scroll-mt-6 space-y-2.5">
+              {deck.length > 1 && (
+                <div className="flex items-center gap-2.5">
+                  <div className="flex flex-1 gap-1">
+                    {deck.slice(0, 12).map((e, i) => (
+                      <button
+                        key={e.id}
+                        aria-label={`Question ${i + 1}`}
+                        onClick={() => goTo(i)}
+                        className={`h-[5px] flex-1 rounded-full ${i === qIdx ? "bg-ink" : mine[e.id] ? "bg-marigold" : "bg-violet-3"}`}
+                      />
+                    ))}
+                  </div>
+                  <span className="shrink-0 text-xs font-extrabold text-muted">
+                    {qIdx + 1} of {deck.length}
+                  </span>
+                </div>
+              )}
+              <div className="flex items-center justify-between text-[12.5px] font-extrabold">
+                <span suppressHydrationWarning className={locked ? "text-muted" : "text-[#ff7cc0]"}>
+                  {status}
+                </span>
+                {deck.length > 1 && <span className="text-muted">Swipe for next ›</span>}
+              </div>
+
+              <div className="relative">
+                {qIdx < deck.length - 1 && (
+                  <>
+                    <span aria-hidden className="absolute -right-1 bottom-6 top-6 w-6 rounded-r-[18px] bg-[#22134d]" />
+                    <span aria-hidden className="absolute bottom-3 right-2 top-3 w-6 rounded-r-[20px] bg-[#2b1a60]" />
+                  </>
+                )}
+                <div
+                  className="relative mr-4 rounded-[22px] bg-violet-2 p-3.5 shadow-[0_10px_30px_rgba(0,0,0,0.3)]"
+                  onTouchStart={(ev) => {
+                    touchX.current = ev.touches[0]?.clientX ?? null;
+                  }}
+                  onTouchEnd={(ev) => {
+                    const x0 = touchX.current;
+                    touchX.current = null;
+                    const x1 = ev.changedTouches[0]?.clientX;
+                    if (x0 == null || x1 == null || Math.abs(x1 - x0) < 60) return;
+                    goTo(x1 < x0 ? qIdx + 1 : qIdx - 1);
+                    track("deck_swipe", { dir: x1 < x0 ? "next" : "prev" });
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    {head ? (
+                      <span className="truncate rounded-lg bg-violet-3 px-2.5 py-1 text-[11.5px] font-extrabold text-[#e7defa]">{head}</span>
+                    ) : (
+                      <span />
+                    )}
+                    {picks >= 20 && <span className="shrink-0 text-[11.5px] font-extrabold text-muted">{picks} picks</span>}
+                  </div>
+                  <h2 className="mt-2.5 font-display text-[1.45rem] font-extrabold leading-[1.08] tracking-[-0.02em]">{ask}</h2>
+                  <div className={`mt-3 grid gap-2 ${cols}`}>
+                    {[...q.options]
+                      .map((opt, i) => ({ opt, i, out: isOut(q, opt.id) }))
+                      .sort((a, b) => Number(a.out) - Number(b.out))
+                      .map(({ opt, i, out }) => {
+                      const selected = myPick?.option_id === opt.id;
+                      const winner = q.winners.includes(opt.id);
+                      return (
+                        <button
+                          key={opt.id}
+                          disabled={locked || out || busy === q.id}
+                          onClick={() => pick(q, opt.id)}
+                          aria-pressed={selected}
+                          className={`relative overflow-hidden rounded-[14px] px-2 text-center font-extrabold leading-tight transition-colors ${
+                            out ? "opacity-40 line-through decoration-2" : ""
+                          } ${
+                            yesNo ? "min-h-[64px] font-display text-xl" : "min-h-[56px] py-2.5 text-[14.5px]"
+                          } ${
+                            selected
+                              ? "bg-marigold text-violet"
+                              : "bg-[#1a0f3d] hover:bg-[#241449] disabled:hover:bg-[#1a0f3d]"
+                          } ${winner ? "ring-[3px] ring-marigold ring-offset-2 ring-offset-violet-2" : ""} ${
+                            settled && !winner && !selected ? "opacity-50" : ""
+                          }`}
+                        >
+                          {showPct && (
+                            <span
+                              aria-hidden
+                              className="absolute inset-y-0 left-0 bg-white/[0.08] transition-[width] duration-700"
+                              style={{ width: `${split[i]}%` }}
+                            />
+                          )}
+                          {selected && !showPct && (
+                            <span aria-hidden className="absolute right-2 top-1.5 text-[11px]">
+                              ✓
+                            </span>
+                          )}
+                          <span className="relative block">{opt.label}</span>
+                          {showPct && <span className="relative mt-0.5 block font-display text-[13px] font-extrabold opacity-80">{split[i]}%</span>}
+                          {winner && (
+                            <span className="relative mt-1 block text-[11px] font-extrabold text-marigold">
+                              {selected ? "You called it" : "Result"}
+                            </span>
+                          )}
+                          {out && <span className="relative mt-0.5 block text-[11px] font-extrabold no-underline">Evicted</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="space-y-2 px-1 pt-2.5 text-[13px] text-muted empty:hidden">
+                    {changed === q.id && <p className="font-semibold text-marigold">Pick changed</p>}
+                    {myPick && !locked && isOut(q, myPick.option_id) && (
+                      <p className="font-semibold text-[#ff7cc0]">
+                        {q.options.find((o) => o.id === myPick.option_id)?.label} {roadies ? "is out of the game" : "is out of the house"}. Pick again before it locks.
+                      </p>
+                    )}
+                    {myPick && !isPoll && !settled && q.status !== "void" && !isOut(q, myPick.option_id) && (
+                      <p className="flex flex-wrap items-center justify-between gap-2">
+                        <span>
+                          Your pick:{" "}
+                          <strong className="text-ink">{q.options.find((o) => o.id === myPick.option_id)?.label}</strong>
+                          {" · "}
+                          <strong className="text-marigold">+{(myPick.tier_points ?? 75) * (myPick.doubled ? 2 : 1)} if right</strong>
+                        </span>
+                        {signedIn && !locked && (
+                          <button
+                            onClick={() => toggleDouble(q)}
+                            disabled={busy === q.id}
+                            className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold ${
+                              myPick.doubled ? "bg-marigold text-violet" : "border border-marigold/70 text-marigold"
+                            }`}
+                          >
+                            <Flame size={12} />
+                            {myPick.doubled ? "Doubled" : "Double down"}
+                          </button>
+                        )}
+                      </p>
+                    )}
+                    {myPick && settled && !isPoll && (
+                      <p>
+                        {q.winners.includes(myPick.option_id) ? (
+                          <strong className="text-marigold">You called it.</strong>
+                        ) : (
+                          <>
+                            <strong className="text-ink">Missed.</strong> It was{" "}
+                            {q.options.filter((o) => q.winners.includes(o.id)).map((o) => o.label).join(" and ")}. +5 for playing.
+                          </>
+                        )}
+                      </p>
+                    )}
+                    {challenger && (
+                      <p>
+                        {theirs[q.id]
+                          ? `${challenger.name} picked ${theirs[q.id]}.`
+                          : myPick
+                            ? `${challenger.name} hasn't picked this one yet.`
+                            : `Pick to see ${challenger.name}'s call.`}
+                      </p>
+                    )}
+
+                  </div>
+
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <button
+                  onClick={() => goTo(qIdx - 1)}
+                  disabled={qIdx === 0}
+                  aria-label="Previous question"
+                  className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-violet-2 font-display text-2xl font-extrabold text-muted disabled:opacity-40"
+                >
+                  ‹
+                </button>
+                <p className="text-center text-[13px] font-semibold leading-snug text-muted">
+                  {myPick ? "Picked. Tap › for the next one" : locked ? "Tap › to see the next one" : "Pick one, or tap › to skip"}
+                </p>
+                <button
+                  onClick={() => {
+                    goTo(qIdx + 1);
+                    track("next_pick", { from: q.id });
+                  }}
+                  disabled={qIdx >= deck.length - 1}
+                  aria-label="Next question"
+                  className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-ink font-display text-2xl font-extrabold text-violet disabled:opacity-40"
+                >
+                  ›
+                </button>
+              </div>
+
+              {nextUp.length > 0 && (
+                <div className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none]">
+                  {nextUp.map((e, k) => {
+                    const c = e.title.indexOf(": ");
+                    const short = c > 0 ? e.title.slice(c + 2).replace(/^./, (x) => x.toUpperCase()) : e.title;
+                    const label = k === 0 ? "Next" : k === 1 ? "Then" : "Later";
+                    return (
+                      <button
+                        key={e.id}
+                        onClick={() => goTo(qIdx + 1 + k)}
+                        className="max-w-[60%] shrink-0 rounded-2xl bg-violet-2 px-3 py-2 text-left"
+                      >
+                        <span className="block text-[11px] font-extrabold text-muted">
+                          {label}
+                          {mine[e.id] ? " · picked" : ""}
+                        </span>
+                        <span className="block truncate text-[13px] font-extrabold">{short}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          );
+        })()
+      ) : (
+        <p className="rounded-[26px] bg-violet-2 p-8 text-center text-muted">
+          No picks are open right now. The next one goes up before the next eviction.
+        </p>
+      )}
+
+      {openDeck.length > 0 && results.length > 0 && (
+        <section aria-label="Results" className="space-y-1.5">
+          <h2 className="font-display text-lg font-extrabold">Results</h2>
+          {results.map((e) => {
+            const p = mine[e.id];
+            const right = !!p && e.winners.includes(p.option_id);
+            const answer = e.options.filter((o) => e.winners.includes(o.id)).map((o) => o.label).join(" and ");
+            return (
+              <div key={e.id} className="flex items-center gap-2.5 rounded-2xl bg-violet-2 px-3 py-2.5">
+                <span
+                  aria-hidden
+                  className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-extrabold ${
+                    !p ? "bg-violet-3 text-muted" : right ? "bg-[#1fbf6a] text-white" : "bg-violet-3 text-ink"
+                  }`}
+                >
+                  {!p ? "·" : right ? "✓" : "✗"}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-extrabold">{e.title}</span>
+                  <span className="block text-[11.5px] font-semibold text-muted">
+                    Answer: {answer}
+                    {p ? (right ? " · you called it" : " · +5 for playing") : ""}
+                  </span>
+                </span>
+              </div>
+            );
+          })}
+        </section>
       )}
 
       {featured && (
@@ -831,216 +1119,6 @@ export default function Feed({ events, seasons, displayName, challenger, initial
         </section>
       )}
 
-      {(qLists.week.length > 0 || qLists.season.length > 0 || qLists.daily.length > 0) ? (
-        <section aria-label="Questions" className="rounded-[22px] bg-[#22134d] p-1.5">
-          <div className="flex gap-1 p-0.5" role="tablist">
-            {(
-              [
-                ["daily", "Daily"],
-                ["week", "This week"],
-                ["season", "Whole season"],
-              ] as [QTab, string][]
-            ).map(([k, name]) => {
-              const on = activeTab === k;
-              const n = unpickedIn(k);
-              return (
-                <button
-                  key={k}
-                  role="tab"
-                  aria-selected={on}
-                  onClick={() => {
-                    goTo(k, 0);
-                    track("q_tab", { tab: k });
-                  }}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-1 py-2.5 text-[12.5px] font-extrabold ${
-                    on ? "bg-ink text-violet" : "text-muted"
-                  }`}
-                >
-                  {name}
-                  {n > 0 && (
-                    <span className={`rounded-full px-1.5 text-[10px] ${on ? "bg-rani text-white" : "bg-violet-3 text-muted"}`}>{n}</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          {q ? (
-            (() => {
-              const locked = isLocked(q);
-              const myPick = mine[q.id];
-              const settled = q.status === "settled";
-              const isPoll = pollIds.has(q.id);
-              const yesNo = isYesNo(q);
-              const counts = crowd[q.id] ?? {};
-              const split = wholeShares(q.options.map((o) => counts[o.id] ?? 0));
-              const showPct = (isPoll && !!myPick) || settled;
-              const pill = settled
-                ? "Result is in"
-                : q.status === "void"
-                  ? "Cancelled, no points"
-                  : locked
-                    ? "Locked, result soon"
-                    : `Locks in ${timeLeft(q.lock_at, now)}`;
-              const sub = isPoll
-                ? "Just for fun. No points."
-                : ARMY_KINDS.has(q.kind)
-                  ? "Your pick here is your fan army."
-                  : "Spot the dark horse, score double.";
-              return (
-                <div id={`e-${q.id}`} className="scroll-mt-6">
-                  <div className="px-2 pb-1 pt-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-muted">
-                        Question {qIdx + 1} of {qList.length}
-                      </span>
-                      <span
-                        suppressHydrationWarning
-                        className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-extrabold ${
-                          locked ? "bg-violet-3 text-muted" : "bg-rani/20 text-[#ff7cc0]"
-                        }`}
-                      >
-                        {pill}
-                      </span>
-                    </div>
-                    <h2 className="mt-2.5 font-display text-[1.5rem] font-extrabold leading-[1.05] tracking-[-0.03em]">{q.title}</h2>
-                    <p className="mt-1 text-xs leading-snug text-muted">{sub}</p>
-                  </div>
-
-                  <div className={`grid gap-[7px] px-1.5 pb-1.5 pt-2.5 ${yesNo ? "grid-cols-2" : "grid-cols-2"}`}>
-                    {[...q.options]
-                      .map((opt, i) => ({ opt, i, out: isOut(q, opt.id) }))
-                      .sort((a, b) => Number(a.out) - Number(b.out))
-                      .map(({ opt, i, out }) => {
-                      const selected = myPick?.option_id === opt.id;
-                      const winner = q.winners.includes(opt.id);
-                      return (
-                        <button
-                          key={opt.id}
-                          disabled={locked || out || busy === q.id}
-                          onClick={() => pick(q, opt.id)}
-                          aria-pressed={selected}
-                          className={`relative overflow-hidden rounded-[14px] border-[1.5px] px-3 text-left font-bold leading-tight transition-colors ${
-                            out ? "opacity-40 line-through decoration-2" : ""
-                          } ${
-                            yesNo ? "min-h-[84px] text-xl font-display font-extrabold" : "min-h-[48px] py-3 text-[14.5px]"
-                          } ${
-                            selected
-                              ? "border-[#ff7cc0] bg-rani text-white"
-                              : "border-[#4a3590] bg-[#352270] hover:bg-[#3d2a7a] disabled:hover:bg-[#352270]"
-                          } ${winner ? "ring-[3px] ring-marigold ring-offset-2 ring-offset-[#22134d]" : ""} ${
-                            settled && !winner && !selected ? "opacity-50" : ""
-                          }`}
-                        >
-                          {showPct && (
-                            <span
-                              aria-hidden
-                              className="absolute inset-y-0 left-0 bg-white/[0.08] transition-[width] duration-700"
-                              style={{ width: `${split[i]}%` }}
-                            />
-                          )}
-                          <span className="relative flex items-center justify-between gap-2">
-                            <span className="min-w-0">{opt.label}</span>
-                            {selected && !showPct && <span aria-hidden>✓</span>}
-                            {showPct && <span className="shrink-0 font-display text-sm font-extrabold">{split[i]}%</span>}
-                          </span>
-                          {winner && (
-                            <span className="relative mt-1 block text-[11px] font-extrabold text-marigold">
-                              {selected ? "You called it" : "Result"}
-                            </span>
-                          )}
-                          {out && <span className="relative mt-0.5 block text-[11px] font-extrabold no-underline">Evicted</span>}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="space-y-2 px-2.5 pb-1 pt-1.5 text-[13px] text-muted">
-                    {changed === q.id && <p className="font-semibold text-marigold">Pick changed</p>}
-                    {myPick && !locked && isOut(q, myPick.option_id) && (
-                      <p className="font-semibold text-[#ff7cc0]">
-                        {q.options.find((o) => o.id === myPick.option_id)?.label} {roadies ? "is out of the game" : "is out of the house"}. Pick again before it locks.
-                      </p>
-                    )}
-                    {myPick && !isPoll && !settled && q.status !== "void" && !isOut(q, myPick.option_id) && (
-                      <p className="flex flex-wrap items-center justify-between gap-2">
-                        <span>
-                          Your pick:{" "}
-                          <strong className="text-ink">{q.options.find((o) => o.id === myPick.option_id)?.label}</strong>
-                          {" · "}
-                          <strong className="text-marigold">+{(myPick.tier_points ?? 75) * (myPick.doubled ? 2 : 1)} if right</strong>
-                        </span>
-                        {signedIn && !locked && (
-                          <button
-                            onClick={() => toggleDouble(q)}
-                            disabled={busy === q.id}
-                            className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold ${
-                              myPick.doubled ? "bg-marigold text-violet" : "border border-marigold/70 text-marigold"
-                            }`}
-                          >
-                            <Flame size={12} />
-                            {myPick.doubled ? "Doubled" : "Double down"}
-                          </button>
-                        )}
-                      </p>
-                    )}
-                    {myPick && settled && !isPoll && (
-                      <p>
-                        {q.winners.includes(myPick.option_id) ? (
-                          <strong className="text-marigold">You called it.</strong>
-                        ) : (
-                          <>
-                            <strong className="text-ink">Missed.</strong> It was{" "}
-                            {q.options.filter((o) => q.winners.includes(o.id)).map((o) => o.label).join(" and ")}. +5 for playing.
-                          </>
-                        )}
-                      </p>
-                    )}
-                    {challenger && (
-                      <p>
-                        {theirs[q.id]
-                          ? `${challenger.name} picked ${theirs[q.id]}.`
-                          : myPick
-                            ? `${challenger.name} hasn't picked this one yet.`
-                            : `Pick to see ${challenger.name}'s call.`}
-                      </p>
-                    )}
-
-                  </div>
-
-                  <div className="flex items-center justify-between px-2.5 pb-2 pt-1 text-[13px] font-bold">
-                    <button
-                      onClick={() => goTo(activeTab, Math.max(0, qIdx - 1))}
-                      disabled={qIdx === 0}
-                      className="py-1.5 text-muted disabled:opacity-30"
-                    >
-                      ‹ Prev
-                    </button>
-                    <button
-                      onClick={() => {
-                        goTo(activeTab, Math.min(qList.length - 1, qIdx + 1));
-                        track("next_pick", { from: q.id });
-                      }}
-                      disabled={qIdx >= qList.length - 1}
-                      className="py-1.5 text-ink disabled:opacity-30"
-                    >
-                      Next question ›
-                    </button>
-                  </div>
-                </div>
-              );
-            })()
-          ) : (
-            <p className="px-3 py-8 text-center text-sm text-muted">
-              {activeTab === "daily" ? "Today's poll goes up soon." : "Nothing here right now. New questions go up before the next episode."}
-            </p>
-          )}
-        </section>
-      ) : (
-        <p className="rounded-[26px] bg-violet-2 p-8 text-center text-muted">
-          No picks are open right now. The next one goes up before the next eviction.
-        </p>
-      )}
 
       <DleTeaser from="show" />
 
