@@ -300,7 +300,7 @@ export default function Feed({
   const [changed, setChanged] = useState<string | null>(null);
   const [justPicked, setJustPicked] = useState<string | null>(null);
   const [tab, setTab] = useState<string>(seasons[0]?.id ?? "all"); // flagship season first
-  const [topView, setTopView] = useState<"players" | "armies">("players");
+  const [topView, setTopView] = useState<"players" | "armies">("armies");
   const [deckIdx, setDeckIdx] = useState(0);
   const [showAll, setShowAll] = useState(false);
   const [fromAd, setFromAd] = useState(false);
@@ -1175,40 +1175,59 @@ export default function Feed({
             ) : armyRows.length ? (
               armyRows
                 .map((a, i) => ({ a, i }))
-                .filter(({ a, i }) => i < 3 || a.id === myArmyId)
-                .map(({ a, i }) => (
-                  <div
-                    key={a.id}
-                    className={`flex items-center gap-2 py-0.5 text-[13px] ${myArmyId === a.id ? "text-[#ff7cc0]" : ""}`}
-                  >
-                    <span className="w-5 font-display font-extrabold text-muted">
-                      {!signedIn && i >= 3 ? "?" : i + 1}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate font-semibold">
-                      {a.label} Army
-                      {myArmyId === a.id && (
-                        <span
-                          aria-label="Your army"
-                          title="Your army"
-                          className="ml-1.5"
-                        >
-                          ★
-                        </span>
-                      )}
-                    </span>
-                    <span className="font-display font-extrabold">
-                      {!signedIn && i >= 3 ? (
-                        <span className="text-[11px] font-bold text-marigold">
-                          Save to see
-                        </span>
-                      ) : armyByPts ? (
-                        `${a.pts}`
-                      ) : (
-                        ""
-                      )}
-                    </span>
-                  </div>
-                ))
+                .filter(
+                  ({ a, i }) =>
+                    i < 3 || a.id === myArmyId || (!signedIn && i < 6),
+                )
+                .map(({ a, i }) =>
+                  !signedIn && i >= 3 && a.id !== myArmyId ? (
+                    <div
+                      key={a.id}
+                      aria-hidden
+                      className="flex items-center gap-2 py-1 text-[13px]"
+                    >
+                      <span className="w-5 font-display font-extrabold text-muted">
+                        ?
+                      </span>
+                      <span className="flex-1">
+                        <span className="block h-3 w-28 rounded-full bg-white/20 blur-[3px]" />
+                      </span>
+                      <span className="h-3 w-8 rounded-full bg-white/20 blur-[3px]" />
+                    </div>
+                  ) : (
+                    <div
+                      key={a.id}
+                      className={`flex items-center gap-2 py-0.5 text-[13px] ${myArmyId === a.id ? "text-[#ff7cc0]" : ""}`}
+                    >
+                      <span className="w-5 font-display font-extrabold text-muted">
+                        {!signedIn && i >= 3 ? "?" : i + 1}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate font-semibold">
+                        {a.label} Army
+                        {myArmyId === a.id && (
+                          <span
+                            aria-label="Your army"
+                            title="Your army"
+                            className="ml-1.5"
+                          >
+                            ★
+                          </span>
+                        )}
+                      </span>
+                      <span className="font-display font-extrabold">
+                        {!signedIn && i >= 3 ? (
+                          <span className="text-[11px] font-bold text-marigold">
+                            Save to see
+                          </span>
+                        ) : armyByPts ? (
+                          `${a.pts}`
+                        ) : (
+                          ""
+                        )}
+                      </span>
+                    </div>
+                  ),
+                )
             ) : (
               <p className="py-1 text-xs text-muted">
                 Armies form when the winner pick opens.
@@ -1221,9 +1240,20 @@ export default function Feed({
                 ? "/leaderboard"
                 : `/armies/${featured.slug}`
             }
-            className="mt-1.5 inline-block text-[11px] font-extrabold text-marigold underline-offset-2 hover:underline"
+            onClick={() =>
+              track("army_board_more", { guest: !signedIn, view: topView })
+            }
+            className={
+              topView === "armies" && !signedIn && armyRows.length > 3
+                ? "mt-2 block rounded-xl bg-marigold px-3 py-2 text-center text-[13px] font-extrabold text-violet"
+                : "mt-1.5 inline-block text-[11px] font-extrabold text-marigold underline-offset-2 hover:underline"
+            }
           >
-            {topView === "players" ? "Full leaderboard ›" : "All armies ›"}
+            {topView === "players"
+              ? "Full leaderboard ›"
+              : !signedIn && armyRows.length > 3
+                ? "Where's your favourite? Save your spot to see ›"
+                : "All armies ›"}
           </Link>
         </section>
       )}

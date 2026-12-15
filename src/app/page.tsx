@@ -159,10 +159,12 @@ export default async function Home() {
   const playing = typeof weekly === "number" ? weekly : 0;
   const showWord = /bigg boss/i.test(top.season.name) ? "Bigg Boss" : top.season.name;
 
-  const armies = (await getArmies(supabase, top.season.id))
-    .filter((r) => !r.evicted && r.fans > 0)
-    .sort((a, b) => a.rank_now - b.rank_now)
-    .slice(0, 3);
+  const allArmies = (await getArmies(supabase, top.season.id))
+    .filter((r) => !r.evicted)
+    .sort((a, b) => a.rank_now - b.rank_now);
+  const armies = allArmies.filter((r) => r.fans > 0).slice(0, 3);
+  // The rest are shown locked: names and ranks unlock on the army page with a saved account.
+  const lockedArmies = allArmies.filter((r) => !armies.includes(r)).slice(0, 3);
 
   const tileMeta = (c: Card) => {
     if (c.finale) return new Date(c.finale).getTime() - now < 8 * DAY ? "Finale week" : `Finale ${dayMonth(c.finale)}`;
@@ -255,6 +257,27 @@ export default async function Home() {
               </TrackedLink>
             ))}
           </div>
+          {lockedArmies.length > 0 && (
+            <>
+              <div className="mt-[7px] flex gap-[7px]" aria-hidden>
+                {lockedArmies.map((a, i) => (
+                  <div key={a.option_id} className="flex-1 rounded-[14px] bg-violet-2/70 px-1.5 py-2.5 text-center">
+                    <span className="block text-lg">🔒</span>
+                    <span className="mx-auto mt-1 block h-3 w-16 rounded-full bg-white/20 blur-[3px]" />
+                    <span className="mt-1 block text-[11px] font-extrabold text-muted">#{armies.length + i + 1}</span>
+                  </div>
+                ))}
+              </div>
+              <TrackedLink
+                href={`/armies/${top.season.slug}`}
+                name="home_army_locked"
+                props={{ show: top.season.slug }}
+                className="mt-2 block rounded-[14px] bg-marigold px-3 py-2.5 text-center font-display text-[14px] font-extrabold text-violet"
+              >
+                Where&apos;s your favourite? See every army ›
+              </TrackedLink>
+            </>
+          )}
         </section>
       )}
 
