@@ -632,7 +632,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
     let kicker = "Locked in";
     let big = label;
     let body = "";
-    let shareLabel = hi ? "Dost se pooch" : "Ask a friend";
+    let shareLabel = "Send to a friend";
     let shareText = `${sheetEvent.title} Mera andaaza: ${label}. Tera? Mere link se khel, dono ko +25: ${page}?s=wa${r}`;
     const fromId = switchedFrom[sheetEvent.id];
     const fromLabel = fromId ? sheetEvent.options.find((o) => o.id === fromId)?.label : undefined;
@@ -1094,11 +1094,6 @@ export default function Feed({ events, seasons, displayName, challenger, initial
               </p>
             )}
             {waFirst && <FollowRow from="sheet_first" big guest={!signedIn} inApp={inApp} />}
-            {origin && (
-              <p className="-mb-1 text-center text-[13px] font-extrabold text-[#1c1042]">
-                Dost tere link se 2 picks kare: dono ko +25
-              </p>
-            )}
             <div className="flex gap-2.5">
               {origin && (
                 <a
@@ -1106,11 +1101,10 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => track("pick_wa", { event: sheetEvent.id, from: "sheet" })}
-                  className={`flex min-h-[50px] flex-1 items-center justify-center rounded-2xl px-2 text-center font-display text-[15px] font-extrabold ${
-                    waFirst ? "border-2 border-[#25d366] text-[#0b6b34]" : "bg-[#25d366] text-[#0b2b17]"
-                  }`}
+                  className="flex min-h-[54px] flex-1 flex-col items-center justify-center rounded-2xl border-2 border-[#1c1042] px-2 text-center leading-tight text-[#1c1042]"
                 >
-                  {sheet.shareLabel}
+                  <span className="font-display text-[15px] font-extrabold">{sheet.shareLabel}</span>
+                  <span className="text-[11.5px] font-bold text-[#6b5a99]">you both get +25</span>
                 </a>
               )}
               <button
@@ -1118,7 +1112,7 @@ export default function Feed({ events, seasons, displayName, challenger, initial
                   goNext();
                   track("sheet_next", { event: sheetEvent.id });
                 }}
-                className="min-h-[50px] flex-1 rounded-2xl bg-[#1c1042] font-display text-[15px] font-extrabold text-white"
+                className="min-h-[54px] flex-1 rounded-2xl bg-rani font-display text-[16px] font-extrabold text-white"
               >
                 Next ›
               </button>
@@ -1406,18 +1400,19 @@ export default function Feed({ events, seasons, displayName, challenger, initial
 
 // Result reminder: Instagram (same app for most players) and the WhatsApp channel, side by side.
 function FollowRow({ from, big, guest, inApp }: { from: string; big?: boolean; guest: boolean; inApp: boolean }) {
-  const pad = big ? "py-3 text-[15px]" : "py-2.5 text-[14px]";
+  const pill = `flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#efe6fb] px-2 text-center font-display font-extrabold text-[#1c1042] ${big ? "py-3 text-[15px]" : "py-2.5 text-[14px]"}`;
   return (
-    <div className={big ? "space-y-1.5" : "space-y-1"}>
-      <p className="text-center text-[13px] font-extrabold text-[#1c1042]">Result aate hi pata chalega. Follow kar:</p>
+    <div className="space-y-1.5">
+      <p className="text-center text-[13px] font-bold text-[#6b5a99]">Get the result first. Follow us on</p>
       <div className="flex gap-2.5">
         <a
           href={`https://instagram.com/${BRAND.instagram}`}
           target="_blank"
           rel="noopener noreferrer"
           onClick={() => track("ig_follow", { from, guest, inapp: inApp })}
-          className={`flex flex-1 items-center justify-center rounded-2xl bg-[linear-gradient(45deg,#f9ce34,#ee2a7b,#6228d7)] px-2 text-center font-display font-extrabold text-white ${pad}`}
+          className={pill}
         >
+          <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-[linear-gradient(45deg,#f9ce34,#ee2a7b,#6228d7)]" />
           Instagram
         </a>
         <a
@@ -1425,8 +1420,9 @@ function FollowRow({ from, big, guest, inApp }: { from: string; big?: boolean; g
           target="_blank"
           rel="noopener noreferrer"
           onClick={() => track("wa_channel", { from, guest, inapp: inApp })}
-          className={`flex flex-1 items-center justify-center rounded-2xl bg-[#25d366] px-2 text-center font-display font-extrabold text-[#0b2b17] ${pad}`}
+          className={pill}
         >
+          <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-[#25d366]" />
           WhatsApp
         </a>
       </div>
