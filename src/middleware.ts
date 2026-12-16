@@ -38,6 +38,9 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
+// Only pages that read the signed-in user on the server need the session refreshed here.
+// The homepage, show pages, terms and the rest are cached and never look at who is signed in,
+// so running this on them just burned server CPU on every visit.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/notify|sitemap.xml|robots.txt|opengraph-image|.*\\.(?:png|jpg|svg|ico)$).*)"],
+  matcher: ["/admin/:path*", "/armies/:path*", "/l/:path*", "/leaderboard", "/me", "/play/:path*", "/vs/:path*", "/auth/:path*"],
 };
