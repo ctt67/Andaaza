@@ -71,7 +71,7 @@ export default async function LeaguePage({ params }: Params) {
       </header>
 
       {season && (
-        <Link
+        <Link prefetch={false}
           href={`/play/${season.slug}?s=league`}
           className="block rounded-full bg-marigold px-6 py-4 text-center font-display text-xl font-extrabold text-violet"
         >
@@ -131,7 +131,7 @@ export default async function LeaguePage({ params }: Params) {
         )}
         <p className="text-sm text-muted">
           Points come from the same picks you make on the{" "}
-          <Link href={season ? `/play/${season.slug}` : "/"} className="font-semibold text-ink underline underline-offset-4">
+          <Link prefetch={false} href={season ? `/play/${season.slug}` : "/"} className="font-semibold text-ink underline underline-offset-4">
             pick page
           </Link>
           . Pick once, it counts in every league.

@@ -135,7 +135,7 @@ export default function UsernameAuth({
           <input type="checkbox" checked={ownAdult} onChange={(e) => setOwnAdult(e.target.checked)} className="h-5 w-5 accent-violet" />
           <span>
             I&apos;m 18 or older and agree to the{" "}
-            <Link href="/terms" className="underline">
+            <Link prefetch={false} href="/terms" className="underline">
               terms
             </Link>
           </span>

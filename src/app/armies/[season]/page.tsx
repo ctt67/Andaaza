@@ -81,7 +81,7 @@ export default async function ArmiesPage({ params, searchParams }: Props) {
   return (
     <div className="space-y-5">
       <header className="space-y-2 pt-1">
-        <Link
+        <Link prefetch={false}
           href={`/play/${season.slug}`}
           className="text-sm font-bold text-muted underline-offset-4 hover:underline"
         >
@@ -97,13 +97,13 @@ export default async function ArmiesPage({ params, searchParams }: Props) {
       </header>
 
       <div className="flex gap-2">
-        <Link
+        <Link prefetch={false}
           href={`/armies/${season.slug}`}
           className={`rounded-full px-3.5 py-1.5 text-sm font-extrabold ${week ? "bg-ink text-violet" : "bg-violet-2 text-muted"}`}
         >
           This week
         </Link>
-        <Link
+        <Link prefetch={false}
           href={`/armies/${season.slug}?view=season`}
           className={`rounded-full px-3.5 py-1.5 text-sm font-extrabold ${!week ? "bg-ink text-violet" : "bg-violet-2 text-muted"}`}
         >
@@ -153,7 +153,7 @@ export default async function ArmiesPage({ params, searchParams }: Props) {
           }
           return (
             <li key={r.option_id}>
-              <Link
+              <Link prefetch={false}
                 href={`/armies/${season.slug}/${r.option_id}`}
                 className={`flex items-center gap-3 rounded-2xl px-3.5 py-3 ${
                   yours
@@ -217,13 +217,13 @@ export default async function ArmiesPage({ params, searchParams }: Props) {
       )}
 
       <div className="grid grid-cols-2 gap-2.5">
-        <Link
+        <Link prefetch={false}
           href={`/play/${season.slug}`}
           className="rounded-2xl bg-ink py-3 text-center text-sm font-extrabold text-violet"
         >
           {mine ? "Make a pick" : "Join an army"}
         </Link>
-        <Link
+        <Link prefetch={false}
           href="/leaderboard"
           className="rounded-2xl bg-violet-2 py-3 text-center text-sm font-bold hover:bg-violet-3"
         >

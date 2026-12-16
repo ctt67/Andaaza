@@ -83,7 +83,7 @@ export default async function ContestantPage({ params }: Props) {
               const result = e.status === "settled" ? (e.winners.includes(opt.id) ? "Yes" : "No") : null;
               return (
                 <li key={e.id}>
-                  <Link href={`/${slug}/${eventSlug(e)}`} className="block space-y-1 rounded-[16px] bg-violet-2 px-4 py-3 hover:bg-violet-3">
+                  <Link prefetch={false} href={`/${slug}/${eventSlug(e)}`} className="block space-y-1 rounded-[16px] bg-violet-2 px-4 py-3 hover:bg-violet-3">
                     <span className="block font-display text-base font-bold">{seoTitle(e, n)}</span>
                     <span className="block text-sm text-muted">
                       {visible && t ? `${pct(mine, t)}% of fans picked ${c.name}.` : isLocked(e) ? "" : `Open until ${istDate(e.lock_at)}.`}

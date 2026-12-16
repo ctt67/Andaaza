@@ -55,7 +55,7 @@ export default function HomeShows({ shows }: { shows: HomeShow[] }) {
           const n = Math.min(done[s.slug] ?? 0, total);
           return (
             <div key={s.slug} className="w-[146px] shrink-0">
-              <Link
+              <Link prefetch={false}
                 href={`/play/${s.slug}`}
                 onClick={() => track("home_play", { show: s.slug })}
                 aria-label={`${s.name}: lagao andaaza`}

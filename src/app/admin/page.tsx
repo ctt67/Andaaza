@@ -118,7 +118,7 @@ export default async function AdminPage({
       <section className="space-y-3 rounded-3xl bg-white/5 p-5">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-bold">How the test is going</h2>
-          <Link href="/admin/insights" className={`${btn} bg-[#ffb627] text-black`}>
+          <Link prefetch={false} href="/admin/insights" className={`${btn} bg-[#ffb627] text-black`}>
             Full insights
           </Link>
         </div>

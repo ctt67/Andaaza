@@ -14,7 +14,7 @@ export function Breadcrumbs({ items }: { items: { name: string; path: string }[]
           <span key={it.path} className="flex gap-2">
             {i > 0 && <span aria-hidden>/</span>}
             {i < items.length - 1 ? (
-              <Link href={it.path} className="underline underline-offset-4 hover:text-ink">
+              <Link prefetch={false} href={it.path} className="underline underline-offset-4 hover:text-ink">
                 {it.name}
               </Link>
             ) : (
@@ -83,7 +83,7 @@ export function SeasonLinks({ slug, name, current, has }: { slug: string; name: 
       <ul className="flex flex-wrap gap-2">
         {links.map((l) => (
           <li key={l.href}>
-            <Link href={l.href} className="inline-flex rounded-full bg-violet-2 px-3.5 py-2 text-sm font-bold hover:bg-violet-3">
+            <Link prefetch={false} href={l.href} className="inline-flex rounded-full bg-violet-2 px-3.5 py-2 text-sm font-bold hover:bg-violet-3">
               {l.label}
             </Link>
           </li>
@@ -104,7 +104,7 @@ export function Disclaimer({ name }: { name: string }) {
 
 export function Cta({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link
+    <Link prefetch={false}
       href={href}
       className="inline-flex rounded-full bg-rani px-5 py-3 font-display text-lg font-extrabold text-white hover:brightness-110"
     >

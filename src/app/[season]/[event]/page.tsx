@@ -77,7 +77,7 @@ export default async function EventPage({ params }: Props) {
   return (
     <article className="space-y-8">
       <nav className="text-sm font-semibold text-muted">
-        <Link href={`/${season.slug}`} className="underline underline-offset-4 hover:text-ink">
+        <Link prefetch={false} href={`/${season.slug}`} className="underline underline-offset-4 hover:text-ink">
           {season.name} predictions
         </Link>
       </nav>
@@ -99,7 +99,7 @@ export default async function EventPage({ params }: Props) {
                   }`}
         </p>
         {!locked && (
-          <Link
+          <Link prefetch={false}
             href={`/play/${season.slug}#e-${event.id}`}
             className="inline-flex rounded-full bg-rani px-5 py-3 font-display text-lg font-extrabold text-white hover:brightness-110"
           >

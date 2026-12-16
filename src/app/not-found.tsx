@@ -8,10 +8,10 @@ export default function NotFound() {
       </h1>
       <p className="text-muted">The link is old or mistyped. The live picks are still open.</p>
       <div className="flex flex-wrap gap-3">
-        <Link href="/" className="rounded-full bg-rani px-5 py-3 font-display font-bold text-white">
+        <Link prefetch={false} href="/" className="rounded-full bg-rani px-5 py-3 font-display font-bold text-white">
           Make your picks
         </Link>
-        <Link href="/leaderboard" className="rounded-full bg-violet-2 px-5 py-3 font-display font-bold">
+        <Link prefetch={false} href="/leaderboard" className="rounded-full bg-violet-2 px-5 py-3 font-display font-bold">
           Leaderboard
         </Link>
       </div>

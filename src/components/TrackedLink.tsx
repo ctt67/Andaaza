@@ -30,7 +30,7 @@ export default function TrackedLink({
       </a>
     );
   return (
-    <Link href={href} onClick={onClick} className={className} style={style}>
+    <Link prefetch={false} href={href} onClick={onClick} className={className} style={style}>
       {children}
     </Link>
   );

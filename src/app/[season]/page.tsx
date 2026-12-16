@@ -100,7 +100,7 @@ export default async function SeasonPage({ params }: Props) {
             : `Fans on Andaaza call what happens in ${season.name} before each episode airs.`}{" "}
           This page shows the live fan count. Updated {updated} IST.
         </p>
-        <Link
+        <Link prefetch={false}
           href={`/play/${season.slug}`}
           className="inline-flex rounded-full bg-rani px-5 py-3 font-display text-lg font-extrabold text-white hover:brightness-110"
         >
@@ -138,7 +138,7 @@ export default async function SeasonPage({ params }: Props) {
               </li>
             ))}
           </ol>
-          <Link
+          <Link prefetch={false}
             href={`/${season.slug}/${eventSlug(winnerEvent)}`}
             className="inline-block text-sm font-bold underline underline-offset-4"
           >
@@ -157,7 +157,7 @@ export default async function SeasonPage({ params }: Props) {
               const n = Object.values(crowd[e.id] ?? {}).reduce((t, x) => t + x, 0);
               return (
                 <li key={e.id} className="rounded-[18px] bg-violet-2 px-4 py-3.5">
-                  <Link href={`/${season.slug}/${eventSlug(e)}`} className="space-y-1">
+                  <Link prefetch={false} href={`/${season.slug}/${eventSlug(e)}`} className="space-y-1">
                     <span className="block font-display text-lg font-bold leading-snug">{e.title}</span>
                     <span className="block text-sm text-muted">
                       {seoLine(e, season.name)}Locks {formatIST(e.lock_at)} IST
@@ -187,7 +187,7 @@ export default async function SeasonPage({ params }: Props) {
                 .join(" and ");
               return (
                 <li key={e.id} className="rounded-[18px] bg-violet-2 px-4 py-3.5">
-                  <Link href={`/${season.slug}/${eventSlug(e)}`} className="space-y-1">
+                  <Link prefetch={false} href={`/${season.slug}/${eventSlug(e)}`} className="space-y-1">
                     <span className="block font-display text-lg font-bold leading-snug">{e.title}</span>
                     <span className="block text-sm text-muted">
                       Answer: {answer}.{" "}

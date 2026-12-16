@@ -77,7 +77,7 @@ export default async function SabootPage({ params }: Params) {
         <ShareButtons url={url} text={t.receiptShare(r.option_label)} kind="saboot" />
       </div>
 
-      <Link
+      <Link prefetch={false}
         href="/"
         className="block rounded-full bg-rani px-5 py-4 text-center font-display text-lg font-bold text-white"
       >

@@ -176,7 +176,7 @@ export default function HowToPlayPage() {
       <Card title="Daily quiz and streaks">
         <p>
           Every day there&apos;s a new{" "}
-          <Link href="/quiz" className="font-bold text-ink underline underline-offset-4">
+          <Link prefetch={false} href="/quiz" className="font-bold text-ink underline underline-offset-4">
             Andaaza Quiz
           </Link>
           : 5 Bigg Boss questions, mostly easy with one curveball. Easy ones are worth 5 points, tricky ones 10 and the curveball 15.
@@ -211,7 +211,7 @@ export default function HowToPlayPage() {
       <Card title="Play with friends">
         <p>
           Send a challenge link so a friend sees your picks after making theirs, or start a league for your group from{" "}
-          <Link href="/me" className="font-bold text-ink underline underline-offset-4">
+          <Link prefetch={false} href="/me" className="font-bold text-ink underline underline-offset-4">
             your page
           </Link>
           .
@@ -225,7 +225,7 @@ export default function HowToPlayPage() {
         </p>
       </Card>
 
-      <Link href="/" className="block rounded-2xl bg-ink py-3.5 text-center font-display text-lg font-extrabold text-violet">
+      <Link prefetch={false} href="/" className="block rounded-2xl bg-ink py-3.5 text-center font-display text-lg font-extrabold text-violet">
         Start playing
       </Link>
     </div>

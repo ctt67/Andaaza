@@ -257,7 +257,7 @@ export default function QuizGame() {
           >
             Dosto ko challenge karo
           </a>
-          <Link
+          <Link prefetch={false}
             href="/play/bigg-boss-20?s=quiz"
             onClick={() => track("quiz_to_picks", {})}
             className="block rounded-[16px] bg-[linear-gradient(180deg,#ffe08a,#ffb627)] py-3 text-center font-display text-base font-extrabold text-[#3b0a45] shadow-[0_4px_0_#b8730a]"

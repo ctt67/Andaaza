@@ -101,7 +101,7 @@ export default function SaveNudge({
         />
         <span>
           I&apos;m 18+ and agree to the{" "}
-          <Link href="/terms" className="underline">
+          <Link prefetch={false} href="/terms" className="underline">
             terms
           </Link>
         </span>

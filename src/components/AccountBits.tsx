@@ -37,7 +37,7 @@ export function SignInCard({ next, title, body }: { next: string; title: string;
         />
         <span>
           I&apos;m 18 or older and agree to the{" "}
-          <Link href="/terms" className="underline">
+          <Link prefetch={false} href="/terms" className="underline">
             terms
           </Link>
         </span>

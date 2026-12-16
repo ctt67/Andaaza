@@ -47,7 +47,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         />
         <div className="mx-auto flex min-h-dvh max-w-[34rem] flex-col px-5">
           <nav className="flex items-center justify-between pb-2 pt-5">
-            <Link
+            <Link prefetch={false}
               href="/"
               className="font-display text-[1.65rem] font-extrabold leading-none tracking-[-0.03em]"
             >
@@ -55,13 +55,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             </Link>
             <div className="-mr-1 flex items-center text-sm font-semibold">
               <NavPlay />
-              <Link
+              <Link prefetch={false}
                 href="/leaderboard"
                 className="rounded-full px-2.5 py-1.5 text-muted hover:text-ink"
               >
                 Leaderboard
               </Link>
-              <Link href="/me" className="rounded-full px-2.5 py-1.5 text-muted hover:text-ink">
+              <Link prefetch={false} href="/me" className="rounded-full px-2.5 py-1.5 text-muted hover:text-ink">
                 Me
               </Link>
               <span className="ml-1">
@@ -73,7 +73,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <footer className="space-y-3 border-t border-white/10 py-7 text-xs leading-relaxed text-muted">
             <nav aria-label="Shows" className="flex flex-wrap gap-x-4 gap-y-1 font-semibold">
               {SHOW_FACTS.filter((f) => f.live).map((f) => (
-                <Link key={f.slug} href={`/${f.slug}`} className="hover:text-ink">
+                <Link prefetch={false} key={f.slug} href={`/${f.slug}`} className="hover:text-ink">
                   {f.name} predictions
                 </Link>
               ))}
@@ -95,13 +95,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             </p>
             <p className="max-w-[46ch]">{BRAND.disclaimer}</p>
             <p className="flex gap-5 font-semibold">
-              <Link href="/how-to-play" className="hover:text-ink">
+              <Link prefetch={false} href="/how-to-play" className="hover:text-ink">
                 How to play
               </Link>
-              <Link href="/terms" className="hover:text-ink">
+              <Link prefetch={false} href="/terms" className="hover:text-ink">
                 Terms
               </Link>
-              <Link href="/privacy" className="hover:text-ink">
+              <Link prefetch={false} href="/privacy" className="hover:text-ink">
                 Privacy
               </Link>
             </p>

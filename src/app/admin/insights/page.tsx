@@ -393,13 +393,13 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
       <header className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <h1 className="text-3xl font-black">Insights</h1>
-          <Link href="/admin" className="text-sm font-bold text-white/60 hover:text-white">
+          <Link prefetch={false} href="/admin" className="text-sm font-bold text-white/60 hover:text-white">
             Admin ›
           </Link>
         </div>
         <nav className="flex gap-1 rounded-full bg-white/5 p-1 text-xs font-bold" aria-label="Range">
           {Object.entries(RANGES).map(([k, r]) => (
-            <Link key={k} href={`/admin/insights?range=${k}`} className={`flex-1 rounded-full px-3 py-1.5 text-center ${k === range ? "bg-white text-black" : "text-white/70"}`}>
+            <Link prefetch={false} key={k} href={`/admin/insights?range=${k}`} className={`flex-1 rounded-full px-3 py-1.5 text-center ${k === range ? "bg-white text-black" : "text-white/70"}`}>
               {r.label}
             </Link>
           ))}

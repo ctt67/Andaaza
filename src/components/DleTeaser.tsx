@@ -25,7 +25,7 @@ export default function DleTeaser({ from }: { from: string }) {
   }, []);
 
   return (
-    <Link
+    <Link prefetch={false}
       href={`/quiz?s=${from}`}
       onClick={() => track("quiz_teaser", { from })}
       className="flex items-center gap-3 rounded-[20px] bg-[linear-gradient(135deg,#ff2d95,#5b21b6)] p-3.5 shadow-[0_5px_0_rgba(0,0,0,0.3)] transition-transform active:scale-[0.98]"

@@ -90,7 +90,7 @@ export default async function LeaderboardPage({
           {season ? "" : " Every show adds up here."}
         </p>
         {auth.user && (
-          <Link
+          <Link prefetch={false}
             href="/me"
             className="inline-block text-sm font-semibold text-muted underline underline-offset-4 hover:text-ink"
           >
@@ -112,7 +112,7 @@ export default async function LeaderboardPage({
           if (week && t.key === "players") q.set("period", "week");
           if (t.key === "armies") q.set("view", "armies");
           return (
-            <Link
+            <Link prefetch={false}
               key={t.key}
               href={`/leaderboard${q.toString() ? `?${q}` : ""}`}
               aria-current={t.on ? "page" : undefined}
@@ -135,7 +135,7 @@ export default async function LeaderboardPage({
             if (p.key === "week") q.set("period", "week");
             const href = `/leaderboard${q.toString() ? `?${q}` : ""}`;
             return (
-              <Link
+              <Link prefetch={false}
                 key={p.key}
                 href={href}
                 aria-current={p.on ? "page" : undefined}
@@ -175,7 +175,7 @@ export default async function LeaderboardPage({
               on: s.id === season?.id,
             })),
           ].map((t) => (
-            <Link
+            <Link prefetch={false}
               key={t.key}
               href={t.href}
               aria-current={t.on ? "page" : undefined}
@@ -272,7 +272,7 @@ export default async function LeaderboardPage({
                               </div>
                             ))
                           )}
-                          <Link
+                          <Link prefetch={false}
                             href={`/armies/${ss.slug}/${a.option_id}`}
                             className="inline-block pt-1 text-xs font-bold text-marigold underline underline-offset-4"
                           >
@@ -284,7 +284,7 @@ export default async function LeaderboardPage({
                   ))}
                   {guest && live.length > 3 && (
                     <li>
-                      <Link
+                      <Link prefetch={false}
                         href={`/armies/${ss.slug}`}
                         className="block rounded-2xl bg-marigold px-3 py-2.5 text-sm font-extrabold text-violet"
                       >

@@ -146,7 +146,7 @@ export default async function MePage() {
           {armies.map(({ season: ss, row, place, of }) => (
             <li key={ss.id}>
               {row ? (
-                <Link
+                <Link prefetch={false}
                   href={`/armies/${ss.slug}/${row.option_id}`}
                   className={`flex items-center justify-between gap-3 rounded-[18px] px-4 py-3.5 ${
                     row.evicted ? "bg-rani/20" : "bg-violet-2 hover:bg-violet-3"
@@ -170,7 +170,7 @@ export default async function MePage() {
                   </span>
                 </Link>
               ) : (
-                <Link
+                <Link prefetch={false}
                   href={`/play/${ss.slug}`}
                   className="flex items-center justify-between gap-3 rounded-[18px] border border-dashed border-white/20 px-4 py-3.5 hover:border-white/40"
                 >
@@ -192,7 +192,7 @@ export default async function MePage() {
           <ul className="space-y-2">
             {leagues.map((l) => (
               <li key={l.league_id}>
-                <Link
+                <Link prefetch={false}
                   href={`/l/${l.invite_code}`}
                   className="flex items-center justify-between rounded-[18px] bg-violet-2 px-4 py-3.5 hover:bg-violet-3"
                 >
@@ -218,7 +218,7 @@ export default async function MePage() {
         {picks.length === 0 ? (
           <p className="text-sm text-muted">
             No picks yet.{" "}
-            <Link href="/" className="font-semibold text-ink underline underline-offset-4">
+            <Link prefetch={false} href="/" className="font-semibold text-ink underline underline-offset-4">
               Make your first andaaza
             </Link>
             .
@@ -230,7 +230,7 @@ export default async function MePage() {
                 {(i === 0 || picks[i - 1].season_name !== p.season_name) && picks.some((x) => x.season_name !== p.season_name) && (
                   <p className="px-1 pb-1.5 pt-2 text-xs font-extrabold tracking-wide text-marigold">{p.season_name.toUpperCase()}</p>
                 )}
-                <Link
+                <Link prefetch={false}
                   href={`/p/${p.pick_id}`}
                   className="flex items-center gap-4 rounded-[18px] bg-violet-2 px-4 py-3.5 hover:bg-violet-3"
                 >

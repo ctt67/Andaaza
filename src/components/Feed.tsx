@@ -1262,7 +1262,7 @@ export default function Feed({
               </button>
             )
           ) : (
-            <Link
+            <Link prefetch={false}
               href={
                 topView === "players"
                   ? "/leaderboard"
@@ -1714,7 +1714,7 @@ export default function Feed({
       <DleTeaser from="show" />
 
       <p className="text-center text-[11px] text-muted/80">
-        <Link
+        <Link prefetch={false}
           href="/how-to-play"
           className="font-bold text-ink underline underline-offset-4"
         >
@@ -1860,7 +1860,7 @@ export default function Feed({
               </div>
             )}
             {ARMY_KINDS.has(sheetEvent.kind) && featured && (
-              <Link
+              <Link prefetch={false}
                 href={`/armies/${featured.slug}/${sheetPick?.option_id}`}
                 className="-mt-1 block text-[13px] font-bold text-[#1c1042] underline underline-offset-4"
               >
@@ -1945,7 +1945,7 @@ export default function Feed({
               <FollowRow from="sheet" guest={!signedIn} inApp={inApp} />
             )}
             {pickedCount === 3 && (
-              <Link
+              <Link prefetch={false}
                 href="/quiz?s=sheet"
                 onClick={() => track("quiz_teaser", { from: "sheet" })}
                 className="block text-center text-[13px] font-bold text-[#1c1042] underline underline-offset-4"
@@ -2079,7 +2079,7 @@ export default function Feed({
                 />
                 <span>
                   I&apos;m 18 or older and agree to the{" "}
-                  <Link href="/terms" className="underline">
+                  <Link prefetch={false} href="/terms" className="underline">
                     terms
                   </Link>
                 </span>
@@ -2200,7 +2200,7 @@ export default function Feed({
                       ? `, down ${rank.now - rank.before}`
                       : ""}
                 </span>
-                <Link
+                <Link prefetch={false}
                   href="/leaderboard"
                   onClick={closeReveal}
                   className="ml-auto text-sm underline underline-offset-4 opacity-85"
@@ -2232,7 +2232,7 @@ export default function Feed({
                 if (!mineA) return null;
                 const ahead = i > 0 ? armyRows[i - 1] : null;
                 return (
-                  <Link
+                  <Link prefetch={false}
                     href={`/armies/${featured.slug}/${mineA.id}`}
                     onClick={closeReveal}
                     className="block rounded-[14px] bg-black/15 px-3 py-2 text-[13px] font-semibold leading-snug"
@@ -2259,7 +2259,7 @@ export default function Feed({
               />
             ) : (
               bestReveal && (
-                <Link
+                <Link prefetch={false}
                   href={`/p/${bestReveal.pick_id}`}
                   onClick={closeReveal}
                   className="block rounded-full bg-white px-5 py-3 text-center font-display text-base font-bold text-rani"

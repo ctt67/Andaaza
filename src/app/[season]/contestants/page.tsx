@@ -51,7 +51,7 @@ export default async function ContestantsPage({ params }: Props) {
         <ol className="space-y-1.5">
           {left.map((c) => (
             <li key={c.slug}>
-              <Link href={`/${slug}/contestants/${c.slug}`} className="flex items-center gap-3 rounded-[16px] bg-violet-2 px-4 py-3 hover:bg-violet-3">
+              <Link prefetch={false} href={`/${slug}/contestants/${c.slug}`} className="flex items-center gap-3 rounded-[16px] bg-violet-2 px-4 py-3 hover:bg-violet-3">
                 <span className="w-5 text-sm font-bold tabular-nums text-muted">{c.rank}</span>
                 <span className="flex-1 font-display text-lg font-bold">{c.name}</span>
                 <span className="text-sm font-bold tabular-nums">{d.armyTotal ? `${c.backersPct}% back to win` : ""}</span>
@@ -67,7 +67,7 @@ export default async function ContestantsPage({ params }: Props) {
           <ul className="flex flex-wrap gap-2">
             {gone.map((c) => (
               <li key={c.slug}>
-                <Link href={`/${slug}/contestants/${c.slug}`} className="inline-flex rounded-full bg-violet-2 px-3.5 py-2 text-sm font-bold hover:bg-violet-3">
+                <Link prefetch={false} href={`/${slug}/contestants/${c.slug}`} className="inline-flex rounded-full bg-violet-2 px-3.5 py-2 text-sm font-bold hover:bg-violet-3">
                   {c.name}
                 </Link>
               </li>

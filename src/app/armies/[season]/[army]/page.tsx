@@ -64,7 +64,7 @@ export default async function ArmyPage({ params, searchParams }: Props) {
 
   return (
     <div className="space-y-5">
-      <Link
+      <Link prefetch={false}
         href={`/armies/${season.slug}`}
         className="text-sm font-bold text-muted underline-offset-4 hover:underline"
       >
@@ -105,7 +105,7 @@ export default async function ArmyPage({ params, searchParams }: Props) {
                 : `Every point you score now also goes to ${row.label} Army.`;
             })()}
           </p>
-          <Link
+          <Link prefetch={false}
             href={`/play/${season.slug}`}
             className="mt-2 inline-block rounded-full bg-violet px-4 py-2 text-sm font-extrabold text-ink"
           >
@@ -213,7 +213,7 @@ export default async function ArmyPage({ params, searchParams }: Props) {
       </p>
 
       {row.evicted ? (
-        <Link
+        <Link prefetch={false}
           href={`/play/${season.slug}`}
           className="block rounded-2xl bg-ink py-3 text-center text-sm font-extrabold text-violet"
         >
@@ -229,7 +229,7 @@ export default async function ArmyPage({ params, searchParams }: Props) {
           >
             Recruit for {row.label}
           </a>
-          <Link
+          <Link prefetch={false}
             href={
               yours
                 ? `/play/${season.slug}`
