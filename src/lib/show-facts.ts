@@ -10,6 +10,9 @@ export type ShowFacts = {
   airs?: string;
   finale?: string; // as reported
   extra?: { q: string; a: string }[];
+  seoTitle?: string; // overrides the season hub's search title
+  seoDescription?: string; // overrides the season hub's search description
+  noOfficialVote?: boolean; // the show has no audience vote, so don't mention one
 };
 
 export const SHOW_FACTS: ShowFacts[] = [
@@ -73,6 +76,32 @@ export const SHOW_FACTS: ShowFacts[] = [
       },
     ],
   },
+  {
+    slug: "pyaar-ka-pressure-cooker",
+    name: "Pyaar Ka Pressure Cooker",
+    live: true,
+    host: "Shilpa Shetty",
+    watch: "Colors TV and JioHotstar",
+    airs: "from Monday 21 December 2026, with new episodes reported daily at 9 pm on JioHotstar and 10:30 pm on Colors",
+    seoTitle: "Pyaar Ka Pressure Cooker Predictions: Kaunsi Jodi Todegi?",
+    seoDescription:
+      "Pyaar Ka Pressure Cooker starts 21 Dec on Colors and JioHotstar, hosted by Shilpa Shetty. Guess which couples jodenge ya todenge before each episode. Free, no betting.",
+    noOfficialVote: true,
+    extra: [
+      {
+        q: "What is Pyaar Ka Pressure Cooker?",
+        a: "A relationship reality show from Colors and JioHotstar. Couples live in one house, their parents join in, and each couple has to decide: jodo ya todo, stay together or split.",
+      },
+      {
+        q: "Who is the house host of Pyaar Ka Pressure Cooker?",
+        a: "Karan Veer Mehra, the Bigg Boss 18 winner, is the house host.",
+      },
+      {
+        q: "When does Pyaar Ka Pressure Cooker start?",
+        a: "It premieres on Monday 21 December 2026.",
+      },
+    ],
+  },
 ];
 
 export function factsFor(slug: string): ShowFacts | undefined {
@@ -92,7 +121,9 @@ export function seasonFaq(f: ShowFacts): { q: string; a: string }[] {
   out.push(...(f.extra ?? []));
   out.push({
     q: "Is this the official vote?",
-    a: `No. Andaaza is a free fan prediction game and is not linked to the show. Official voting for ${f.name} happens on the show's own app, and picks here don't affect it.`,
+    a: f.noOfficialVote
+      ? `No. Andaaza is a free fan prediction game and is not linked to ${f.name}. Picks here don't affect the show.`
+      : `No. Andaaza is a free fan prediction game and is not linked to the show. Official voting for ${f.name} happens on the show's own app, and picks here don't affect it.`,
   });
   return out;
 }

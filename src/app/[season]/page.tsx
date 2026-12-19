@@ -28,14 +28,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const season = await getSeasonBySlug(publicClient(), slug);
   if (!season) return {};
   const kinds = new Set((await getEvents(publicClient(), season.id)).map((e) => e.kind));
-  const title = kinds.has("winner")
-    ? `${season.name} Winner Prediction and Eviction Fan Vote`
-    : `${season.name} Winner Prediction: Fan Vote and Vote-Outs`;
   const f = factsFor(season.slug);
+  const title =
+    f?.seoTitle ??
+    (kinds.has("winner")
+      ? `${season.name} Winner Prediction and Eviction Fan Vote`
+      : `${season.name} Winner Prediction: Fan Vote and Vote-Outs`);
   const facts = f ? ` Hosted by ${f.host}${f.finale ? `, finale ${f.finale.replace(/ \(.*\)$/, "")}` : ""}.` : "";
-  const description = kinds.has("winner")
+  const description = f?.seoDescription ?? (kinds.has("winner")
     ? `Who will win ${season.name}? See who fans are backing to win, predict this week's eviction and check who called past results.${facts}`
-    : `Predict ${season.name} before each episode airs: tasks, vote-outs and which gang wins. See what other fans picked.${facts}`;
+    : `Predict ${season.name} before each episode airs: tasks, vote-outs and which gang wins. See what other fans picked.${facts}`);
   return {
     title: { absolute: title },
     description,
@@ -227,8 +229,9 @@ export default async function SeasonPage({ params }: Props) {
           The fan count only includes signed-in players, one pick per account. Guest picks are kept but not counted.
         </p>
         <p>
-          This is a fan prediction game, not the official {season.name} vote. Official voting happens on the
-          show&apos;s streaming app. Andaaza is fan made and not affiliated with the show, channel or producers.
+          This is a fan prediction game, not the official {season.name} vote.
+          {facts?.noOfficialVote ? "" : " Official voting happens on the show\u2019s streaming app."} Andaaza is fan
+          made and not affiliated with the show, channel or producers.
         </p>
       </section>
     </article>
